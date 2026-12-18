@@ -1,0 +1,1 @@
+{ "note": "Examples describe PLANNED tools. They are NOT registered tools; see ../descriptors/index.json for the real registry.", "examples": ["system.info.json", "network.ping.json", "files.checksum.json"] }

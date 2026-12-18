@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "network.ping",
+  "displayName": "Ping",
+  "description": "Checks reachability and latency of a host you are authorized to test, using the ping command.",
+  "version": "0.1.0",
+  "category": "network",
+  "requiredEnvironment": { "runtime": "native-shell" },
+  "requiredPermissions": ["network.access"],
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "host": { "type": "string", "description": "Host name or IP address to test." },
+      "count": { "type": "integer", "description": "Number of echo requests.", "default": 4 }
+    },
+    "required": ["host"]
+  },
+  "entryPoint": { "type": "cli", "target": "ping", "args": ["-c", "${input.count}", "${input.host}"], "packages": ["inetutils"] },
+  "outputFormat": "lines",
+  "errorFormat": { "codes": [
+    { "code": "HOST_UNREACHABLE", "description": "No reply was received from the host." },
+    { "code": "DNS_FAILURE", "description": "The host name could not be resolved." }
+  ] },
+  "cancellation": { "supported": true, "mode": "process-kill", "gracePeriodMs": 2000 },
+  "testCoverage": { "level": "none", "tests": [] }
+}

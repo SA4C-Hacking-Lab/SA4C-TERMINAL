@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SA4C-Hacking-Lab/SA4C-TOOLS/registry/schema/tool-descriptor.schema.json",
+  "title": "SA4C Tool Descriptor",
+  "description": "Contract for one tool in the SA4C tools registry (schemaVersion 1). The Kotlin validator (ToolDescriptorValidator) enforces additional cross-field rules documented in tools/docs/TOOL-DESCRIPTOR.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "displayName", "description", "version", "category", "requiredEnvironment", "requiredPermissions", "inputSchema", "entryPoint", "outputFormat", "errorFormat", "cancellation", "testCoverage"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "maxLength": 64, "pattern": "^[a-z][a-z0-9]{0,15}(\\.[a-z][a-z0-9_-]{0,31}){1,3}$", "description": "Unique tool ID; must start with '<category>.'" },
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "version": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z.-]+)?$" },
+    "category": { "enum": ["system", "files", "network", "developer", "packages", "environment", "utilities"] },
+    "requiredEnvironment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runtime"],
+      "properties": {
+        "runtime": { "enum": ["any", "android-app", "native-shell", "proot-linux"] },
+        "distros": { "type": "array", "uniqueItems": true, "items": { "enum": ["alpine", "debian", "ubuntu", "kali"] } },
+        "minSdk": { "type": "integer", "minimum": 24, "maximum": 100 }
+      }
+    },
+    "requiredPermissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["storage.read", "storage.write", "network.access", "process.read", "environment.read", "environment.modify", "usb", "sensors", "root"] }
+    },
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "properties"],
+      "properties": {
+        "type": { "const": "object" },
+        "required": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "properties": {
+          "type": "object",
+          "maxProperties": 32,
+          "propertyNames": { "pattern": "^[a-z][a-zA-Z0-9_]{0,31}$" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "description"],
+            "properties": {
+              "type": { "enum": ["string", "integer", "number", "boolean"] },
+              "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "enum": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+              "default": { "type": ["string", "number", "boolean"] }
+            }
+          }
+        }
+      }
+    },
+    "entryPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "target"],
+      "properties": {
+        "type": { "enum": ["kotlin", "cli"] },
+        "target": { "type": "string", "maxLength": 200, "description": "kotlin: fully-qualified class name. cli: bare command or path, executed WITHOUT a shell." },
+        "args": { "type": "array", "maxItems": 32, "items": { "type": "string", "maxLength": 256 }, "description": "cli only. '$' is allowed only as ${input.<name>} placeholders." },
+        "packages": { "type": "array", "maxItems": 16, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9+.-]*$" }, "description": "cli only. Installed through the 'sa' package manager." }
+      }
+    },
+    "outputFormat": { "enum": ["text", "json", "lines", "file"] },
+    "errorFormat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codes"],
+      "properties": {
+        "codes": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "description"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,40}$" },
+              "description": { "type": "string", "minLength": 1, "maxLength": 200 }
+            }
+          }
+        }
+      }
+    },
+    "cancellation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["supported", "mode", "gracePeriodMs"],
+      "properties": {
+        "supported": { "type": "boolean" },
+        "mode": { "enum": ["none", "cooperative", "process-kill"] },
+        "gracePeriodMs": { "type": "integer", "minimum": 0, "maximum": 60000 }
+      }
+    },
+    "testCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "tests"],
+      "properties": {
+        "level": { "enum": ["none", "unit", "integration", "device"] },
+        "tests": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 200 } }
+      }
+    }
+  }
+}

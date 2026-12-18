@@ -1,0 +1,499 @@
+{
+  "schema_version": 1,
+  "registry_version": "1.0.0",
+  "tools": [
+    {
+      "id": "sa4c.developer.go-runner",
+      "name": "Go Language Runner",
+      "description": "Runs a local Go source file or package using the installed Go toolchain.",
+      "version": "1.0.0",
+      "category": "developer",
+      "entrypoint": "developer/go-runner.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "go",
+          "minimum_version": null
+        }
+      ],
+      "permissions": {
+        "network": "go module proxy, checksum database, and toolchain downloads disabled; launched program is not sandboxed",
+        "filesystem": "read-target-and-go-workspace",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.environment.report",
+      "name": "Environment Report",
+      "description": "Read-only diagnostic report for runtime platform and selected dependency availability.",
+      "version": "1.0.0",
+      "category": "environment",
+      "entrypoint": "environment/env-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "sh",
+          "minimum_version": null
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-current-directory-and-platform-metadata",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.utilities.json-tool",
+      "name": "JSON Checker and Formatter",
+      "description": "Validates JSON or prints normalized, indented JSON without modifying the source.",
+      "version": "1.0.0",
+      "category": "utilities",
+      "entrypoint": "utilities/json-tool.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-explicit-input-file-or-stdin-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.inspect",
+      "name": "Read-only File Inspector",
+      "description": "Reports metadata and prints a bounded text preview for one explicitly named regular file.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-inspect.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-regular-file-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.directory-list",
+      "name": "Read-only Directory Listing",
+      "description": "Lists bounded entry names and types from one explicitly named directory without recursion or following symlinks.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/dir-list.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.name-search",
+      "name": "Read-only File Name Search",
+      "description": "Finds case-insensitive filename substring matches in one explicitly named directory, with bounded scanning and no recursion.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-search.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.extension-report",
+      "name": "Read-only File Extension Analyzer",
+      "description": "Counts regular files by lowercase extension in one explicitly named directory with bounded scanning and no recursion.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-ext-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.size-report",
+      "name": "Read-only File Size Analyzer",
+      "description": "Reports total byte size and largest regular files in one explicitly named directory with bounded scanning and no recursion.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-size-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.permission-audit",
+      "name": "Read-only Permission Auditor",
+      "description": "Reports permission modes and group/world-writable flags for entries in one directory without following symlinks.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/permission-audit.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.sha256",
+      "name": "Read-only SHA-256 File Hasher",
+      "description": "Computes a streaming SHA-256 digest for one explicitly named regular file without modifying it.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-hash.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-regular-file-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.line-count",
+      "name": "Read-only File Line Counter",
+      "description": "Counts bytes and logical lines in one explicitly named regular file without printing its contents.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-line-count.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-regular-file-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.empty-file-report",
+      "name": "Read-only Empty File Report",
+      "description": "Lists zero-byte regular files in one explicitly named directory without recursion or following symlinks.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/empty-file-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.hidden-entry-report",
+      "name": "Read-only Hidden Entry Report",
+      "description": "Lists hidden regular files and directories in one explicitly named directory without recursion or following symlinks.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/hidden-entry-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.symlink-entry-report",
+      "name": "Read-only Symbolic Link Entry Report",
+      "description": "Lists symbolic-link names in one explicitly named directory without resolving targets or reading their contents.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/symlink-entry-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only-no-follow",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.mtime-report",
+      "name": "Read-only File Modification-Time Report",
+      "description": "Lists regular files by modification time in one explicitly named directory without recursion or following symlinks.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/file-mtime-report.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only-no-follow",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.directory-entry-count",
+      "name": "Read-only Directory Entry Counter",
+      "description": "Counts immediate directory entries by filesystem type without recursion or following symbolic links.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/dir-entry-count.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-directory-metadata-only-no-follow",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    },
+    {
+      "id": "sa4c.files.text-encoding-probe",
+      "name": "Read-only Text Encoding Probe",
+      "description": "Inspects a bounded prefix of one regular file for common byte-order marks, UTF-8 validity, and binary-like markers without printing contents.",
+      "version": "1.0.0",
+      "category": "files",
+      "entrypoint": "files/text-encoding-probe.sh",
+      "execution": {
+        "interface": "posix-shell",
+        "command": "sh"
+      },
+      "requirements": [
+        {
+          "type": "command",
+          "name": "python3",
+          "minimum_version": "3.8"
+        }
+      ],
+      "permissions": {
+        "network": "none",
+        "filesystem": "read-one-explicit-regular-file-prefix-only-no-follow",
+        "elevation": "never"
+      },
+      "status": {
+        "distribution": "repository",
+        "integration": "standalone",
+        "test_status": "ci-matrix-passed-python-3.8-3.12-3.13"
+      }
+    }
+  ]
+}

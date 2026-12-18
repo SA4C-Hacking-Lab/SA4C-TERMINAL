@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "system.info",
+  "displayName": "System information",
+  "description": "Reports device model, Android version, CPU ABI, memory and storage figures for diagnostics.",
+  "version": "0.1.0",
+  "category": "system",
+  "requiredEnvironment": { "runtime": "android-app", "minSdk": 24 },
+  "requiredPermissions": ["process.read"],
+  "inputSchema": { "type": "object", "properties": {} },
+  "entryPoint": { "type": "kotlin", "target": "com.sa4c.liton.tools.system.SystemInfoTool" },
+  "outputFormat": "json",
+  "errorFormat": { "codes": [ { "code": "INFO_UNAVAILABLE", "description": "A requested figure could not be read on this device." } ] },
+  "cancellation": { "supported": true, "mode": "cooperative", "gracePeriodMs": 1000 },
+  "testCoverage": { "level": "none", "tests": [] }
+}

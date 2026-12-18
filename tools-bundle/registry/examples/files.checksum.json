@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "files.checksum",
+  "displayName": "SHA-256 checksum",
+  "description": "Computes the SHA-256 checksum of a file inside the selected Linux environment.",
+  "version": "0.1.0",
+  "category": "files",
+  "requiredEnvironment": { "runtime": "proot-linux", "distros": ["debian", "ubuntu", "kali", "alpine"] },
+  "requiredPermissions": ["storage.read"],
+  "inputSchema": {
+    "type": "object",
+    "properties": { "path": { "type": "string", "description": "Path of the file to hash." } },
+    "required": ["path"]
+  },
+  "entryPoint": { "type": "cli", "target": "sha256sum", "args": ["${input.path}"] },
+  "outputFormat": "text",
+  "errorFormat": { "codes": [ { "code": "FILE_NOT_FOUND", "description": "The file does not exist or is not readable." } ] },
+  "cancellation": { "supported": true, "mode": "process-kill", "gracePeriodMs": 1000 },
+  "testCoverage": { "level": "none", "tests": [] }
+}
