@@ -417,6 +417,16 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     if (_installState.value !is InstallState.Running) _installState.value = InstallState.Idle
   }
 
+  /** Really quits: closes every shell, stops the background service and ends the app process. */
+  fun exitApp() {
+    isClearing = true
+    sessions.toList().forEach { it.finishIfRunning() }
+    try {
+      Sa4cSessionService.stop(ctx)
+    } catch (_: Exception) {}
+    android.os.Process.killProcess(android.os.Process.myPid())
+  }
+
   override fun onCleared() {
     isClearing = true
     installJob?.cancel()

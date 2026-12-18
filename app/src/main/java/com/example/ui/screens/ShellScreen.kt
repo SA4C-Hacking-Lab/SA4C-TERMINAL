@@ -143,6 +143,8 @@ private fun TerminalHost(vm: ShellViewModel) {
     factory = { ctx ->
       TerminalView(ctx, null).apply {
         setTerminalViewClient(vm.viewClient)
+        // The text-selection "More" button calls showContextMenu(); without a listener the menu was empty.
+        setOnCreateContextMenuListener { menu, _, _ -> buildTerminalMenu(this, vm, menu) }
         isFocusable = true
         isFocusableInTouchMode = true
         keepScreenOn = false
@@ -166,6 +168,61 @@ private fun TerminalHost(vm: ShellViewModel) {
     },
     onRelease = { view -> if (vm.activeView === view) vm.activeView = null },
   )
+}
+
+private val urlRegex = Regex("""https?://[^\s"'<>)\]]+""")
+
+private fun buildTerminalMenu(view: TerminalView, vm: ShellViewModel, menu: android.view.ContextMenu) {
+  val ctx = view.context
+  val session = view.currentSession
+
+  fun transcript(): String = session?.emulator?.screen?.transcriptTextWithoutJoinedLines.orEmpty()
+
+  fun copy(text: String) {
+    val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText("SA4C", text))
+    android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+  }
+
+  fun links(): List<String> = urlRegex.findAll(transcript()).map { it.value.trimEnd('.', ',', ';') }.distinct().toList().takeLast(30).reversed()
+
+  fun pickLink(title: String, onPick: (String) -> Unit) {
+    val urls = links()
+    when {
+      urls.isEmpty() -> android.widget.Toast.makeText(ctx, "No links found on the screen", android.widget.Toast.LENGTH_SHORT).show()
+      urls.size == 1 -> onPick(urls[0])
+      else -> android.app.AlertDialog.Builder(ctx).setTitle(title).setItems(urls.toTypedArray()) { _, i -> onPick(urls[i]) }.show()
+    }
+  }
+
+  fun item(title: String, action: () -> Unit) {
+    menu.add(0, 0, 0, title).setOnMenuItemClickListener {
+      action()
+      true
+    }
+  }
+
+  item("Copy all text") { copy(transcript().trimEnd()) }
+  item("Copy a link") { pickLink("Copy a link") { copy(it) } }
+  item("Open a link") {
+    pickLink("Open a link") { url ->
+      try {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (_: Exception) {
+        android.widget.Toast.makeText(ctx, "No app can open this link", android.widget.Toast.LENGTH_SHORT).show()
+      }
+    }
+  }
+  item("Share transcript") {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, transcript().trimEnd())
+    ctx.startActivity(Intent.createChooser(send, "Share transcript").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+  }
+  item("Reset terminal") { session?.reset() }
+  item("Kill process") { session?.finishIfRunning() }
+  item(if (view.keepScreenOn) "Keep screen on: turn off" else "Keep screen on: turn on") { view.keepScreenOn = !view.keepScreenOn }
+  item(if (vm.wakeLock) "Wake lock: turn off" else "Wake lock: turn on") { vm.setWakeLock(!vm.wakeLock) }
+  item("Keep running in background") { vm.keepAlive() }
+  item("Exit app (close all shells)") { vm.exitApp() }
 }
 
 @Composable
@@ -334,6 +391,7 @@ private fun ExtraKeysRow(vm: ShellViewModel) {
       "Allow storage access" to { vm.requestStorage() },
       (if (vm.wakeLock) "Wake lock: turn off" else "Wake lock: turn on") to { vm.setWakeLock(!vm.wakeLock) },
       "Keep running in background" to { vm.keepAlive() },
+      "Exit app (close all shells)" to { vm.exitApp() },
       "Type |" to { vm.sendText("|") },
       "Type ~" to { vm.sendText("~") },
       "Type _" to { vm.sendText("_") },

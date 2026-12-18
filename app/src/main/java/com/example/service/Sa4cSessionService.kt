@@ -22,6 +22,7 @@ class Sa4cSessionService : Service() {
     const val NOTIFICATION_ID = 4041
     const val ACTION_START = "com.example.sa4c.ACTION_START_SERVICE"
     const val ACTION_STOP = "com.example.sa4c.ACTION_STOP_SERVICE"
+    const val ACTION_EXIT = "com.example.sa4c.ACTION_EXIT_APP"
     const val EXTRA_SESSION_COUNT = "session_count"
     const val EXTRA_WAKE_LOCK = "wake_lock"
 
@@ -51,6 +52,13 @@ class Sa4cSessionService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (intent?.action == ACTION_EXIT) {
+      releaseWakeLock()
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      stopSelf()
+      android.os.Process.killProcess(android.os.Process.myPid())
+      return START_NOT_STICKY
+    }
     if (intent?.action == ACTION_STOP) {
       releaseWakeLock()
       stopForeground(STOP_FOREGROUND_REMOVE)
@@ -126,7 +134,7 @@ class Sa4cSessionService : Service() {
       PendingIntent.getService(
         this,
         1,
-        Intent(this, Sa4cSessionService::class.java).apply { action = ACTION_STOP },
+        Intent(this, Sa4cSessionService::class.java).apply { action = ACTION_EXIT },
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
       )
     val lockStatus = if (wakeLockHeld) "WakeLock ON" else "WakeLock OFF"
@@ -136,7 +144,7 @@ class Sa4cSessionService : Service() {
       .setContentText("$sessionCount session(s) running • $lockStatus")
       .setContentIntent(openIntent)
       .setOngoing(true)
-      .addAction(0, "Exit Service", stopIntent)
+      .addAction(0, "Exit app", stopIntent)
       .build()
   }
 

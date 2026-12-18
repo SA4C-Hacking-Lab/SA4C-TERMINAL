@@ -33,7 +33,21 @@ object NativeBootstrap {
     return clean
   }
 
-  fun unpack(input: InputStream, dest: File, fs: FsOps) {
+  /**
+   * A symlink target is safe when it is relative, or absolute but inside one of the app's own prefix paths
+   * (the Termux-style bootstrap links keyring files to /data/data/<package>/files/usr/...).
+   */
+  private fun isSafeTarget(target: String, allowedAbsolute: List<String>): Boolean {
+    if (target.isBlank() || target.any { it.code == 0 }) return false
+    if (!target.startsWith("/")) return true
+    return allowedAbsolute.any { target.startsWith("$it/") } && target.split('/').none { it == ".." || it == "." }
+  }
+
+  /**
+   * SYMLINKS.txt uses the Termux record format "target←link-path" (target first).
+   * [allowedAbsolutePrefixes] lists the final prefix path(s) that absolute link targets may point into.
+   */
+  fun unpack(input: InputStream, dest: File, fs: FsOps, allowedAbsolutePrefixes: List<String> = emptyList()) {
     if (dest.exists() && dest.list()?.isNotEmpty() == true) throw IOException("Bootstrap staging directory is not empty")
     val root = dest.canonicalFile.apply { mkdirs() }
     val links = mutableListOf<Pair<String, String>>()
@@ -53,9 +67,9 @@ object NativeBootstrap {
           data.toString(Charsets.UTF_8).lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val parts = line.split("\u2190")
             if (parts.size != 2) throw IOException("Invalid bootstrap symlink record")
-            val linkName = safeRelative(parts[0])
-            val target = parts[1]
-            if (target.isBlank() || target.startsWith("/") || target.any { it.code == 0 }) {
+            val target = parts[0]
+            val linkName = safeRelative(parts[1])
+            if (!isSafeTarget(target, allowedAbsolutePrefixes)) {
               throw IOException("Unsafe bootstrap symlink target")
             }
             if (links.any { it.first == linkName } || seen.contains(linkName)) {
@@ -91,10 +105,12 @@ object NativeBootstrap {
     }
     if (links.isEmpty() || !seen.contains(SECOND_STAGE)) throw IOException("Bootstrap archive is incomplete")
     for ((name, target) in links) {
-      if (target.isBlank() || target.startsWith("/") || target.contains('\u0000')) throw IOException("Unsafe bootstrap symlink target")
+      if (!isSafeTarget(target, allowedAbsolutePrefixes)) throw IOException("Unsafe bootstrap symlink target")
       val parent = File(root, name).parentFile ?: throw IOException("Invalid symlink parent")
-      val resolved = File(parent, target).canonicalFile
-      if (resolved != root && !resolved.path.startsWith(root.path + File.separator)) throw IOException("Bootstrap symlink escapes its prefix")
+      if (!target.startsWith("/")) {
+        val resolved = File(parent, target).canonicalFile
+        if (resolved != root && !resolved.path.startsWith(root.path + File.separator)) throw IOException("Bootstrap symlink escapes its prefix")
+      }
       val link = File(root, name)
       if (link.exists() || fs.readlink(link) != null) throw IOException("Symlink collides with an existing entry")
       if (!parent.exists() && !parent.mkdirs()) throw IOException("Could not create symlink parent")
@@ -112,7 +128,8 @@ object NativeBootstrap {
     if (backup.exists()) throw IOException("A bootstrap recovery directory exists; recover it before reinstalling")
     staging.deleteRecursively()
     try {
-      unpack(input, staging, AndroidFs)
+      val absolutePrefixes = listOf(prefix.path, prefix.path.replaceFirst("/data/user/0/", "/data/data/")).distinct()
+      unpack(input, staging, AndroidFs, absolutePrefixes)
       File(staging, "tmp").mkdirs()
       if (prefix.exists() && !prefix.renameTo(backup)) throw IOException("Could not preserve the existing SA4C runtime")
       if (!staging.renameTo(prefix)) {

@@ -47,7 +47,7 @@ class NativeBootstrapTest {
       zip(
         "bin/dash" to "x",
         secondStage() to "#!/system/bin/sh\necho setup\n",
-        "SYMLINKS.txt" to "bin/sh←dash\n",
+        "SYMLINKS.txt" to "dash←bin/sh\n",
       ),
       dir,
       fs,
@@ -66,10 +66,44 @@ class NativeBootstrapTest {
     val dir = Files.createTempDirectory("b").toFile()
     assertThrows(IOException::class.java) {
       NativeBootstrap.unpack(
-        zip("bin/dash" to "x", secondStage() to "setup", "SYMLINKS.txt" to "bin/sh←/outside\n"),
+        zip("bin/dash" to "x", secondStage() to "setup", "SYMLINKS.txt" to "/outside←bin/sh\n"),
         dir,
         fs,
       )
     }
+  }
+
+  @Test
+  fun `accepts absolute links inside the app prefix only`() {
+    val prefix = "/data/data/com.sa4c.liton/files/usr"
+    val ok = Files.createTempDirectory("b").toFile()
+    NativeBootstrap.unpack(
+      zip("bin/dash" to "x", secondStage() to "setup", "SYMLINKS.txt" to "$prefix/bin/dash←bin/sh\n"),
+      ok,
+      fs,
+      listOf(prefix),
+    )
+    assertEquals("$prefix/bin/dash", Files.readSymbolicLink(File(ok, "bin/sh").toPath()).toString())
+
+    val bad = Files.createTempDirectory("b").toFile()
+    assertThrows(IOException::class.java) {
+      NativeBootstrap.unpack(
+        zip("bin/dash" to "x", secondStage() to "setup", "SYMLINKS.txt" to "$prefix/../../x←bin/sh\n"),
+        bad,
+        fs,
+        listOf(prefix),
+      )
+    }
+  }
+
+  @Test
+  fun `accepts relative parent targets in Termux order`() {
+    val dir = Files.createTempDirectory("b").toFile()
+    NativeBootstrap.unpack(
+      zip("include/eti.h" to "x", secondStage() to "setup", "SYMLINKS.txt" to "../eti.h←./include/ncursesw/eti.h\n"),
+      dir,
+      fs,
+    )
+    assertEquals("../eti.h", Files.readSymbolicLink(File(dir, "include/ncursesw/eti.h").toPath()).toString())
   }
 }

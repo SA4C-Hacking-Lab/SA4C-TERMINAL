@@ -109,7 +109,10 @@ private val destinations =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sa4cApp(vm: Sa4cViewModel = viewModel(), shellVm: ShellViewModel = viewModel()) {
+fun Sa4cApp(
+  vm: Sa4cViewModel = viewModel(),
+  shellVm: ShellViewModel = com.example.shell.ShellHost.get(androidx.compose.ui.platform.LocalContext.current),
+) {
   val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()
   val showExtraKeys by vm.showExtraKeys.collectAsStateWithLifecycle()
   val fontSize by vm.fontSize.collectAsStateWithLifecycle()
