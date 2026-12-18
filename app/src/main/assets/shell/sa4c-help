@@ -1,0 +1,26 @@
+#!/system/bin/sh
+cat <<'EOF'
+SA4C-TERMINAL quick help
+  alpine | ubuntu | debian | kali     enter an installed Linux environment
+  ns                                  quick shortcut to open Kali
+  kali --root                         open a PRoot simulated-root session (not Android root)
+  sa use <distro>                     choose package target
+  sa update | upgrade                 refresh or upgrade the selected Linux environment
+  sa install <package>                install a package in the selected environment
+  sa search <text>                    search packages in the selected environment
+  sa4c-setup-storage                  link permitted phone storage into ~/storage
+  sa4c-clipboard-get|set              read or write the clipboard
+  sa4c-toast, sa4c-vibrate             phone feedback helpers
+  sa4c-notification, sa4c-battery-status
+  sa4c-open <file|url>, sa4c-open-url <url>
+  sa4c-html <file.html>               preview a local HTML file in SA4C
+  sa4c-wake-lock | sa4c-wake-unlock   manage background wake lock
+  sa4c-torch on|off, sa4c-share <text>
+  sa4c-info                            show device/app information
+  ~/.shortcuts/*                      scripts listed under the RUN key
+  sa4c-backup <distro> [file]          save a Linux environment
+  sa4c-restore <distro> <file>         restore a Linux environment
+  inside Linux: sa4c-desktop           optional desktop over VNC
+Android may stop background processes. Use KEEP in the Shell tab to request background support.
+PRoot root mode is simulated and cannot grant Android device root.
+EOF

@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# debian - enter or run a command inside debian (via proot)
+exec "$SA4C_PREFIX/bin/sa4c-distro" debian "$@"

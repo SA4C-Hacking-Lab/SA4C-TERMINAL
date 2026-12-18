@@ -1,0 +1,109 @@
+#!/system/bin/sh
+# sa4c-backup <alpine|ubuntu|debian|kali> [output.tar.gz]
+# Archives only the selected app-managed Linux rootfs; shared ~/ data is not included.
+d="$1"
+case "$d" in alpine|ubuntu|debian|kali) ;; *) echo "usage: sa4c-backup <alpine|ubuntu|debian|kali> [file.tar.gz]" >&2; exit 2 ;; esac
+ROOT="$(dirname "$SA4C_PREFIX")/distro/$d"
+[ -f "$ROOT/.sa4c-installed" ] || { echo "$d is not installed" >&2; exit 1; }
+out="${2:-$HOME/$d-backup-$(date +%Y%m%d).tar.gz}"
+# Resolve the destination parent physically so symlinked paths cannot place
+# the archive inside the rootfs while appearing to be outside it.
+case "$out" in
+  */*) out_parent=${out%/*}; out_name=${out##*/}; [ -n "$out_parent" ] || out_parent=/ ;;
+  *) out_parent=.; out_name=$out ;;
+esac
+[ -n "$out_name" ] && [ "$out_name" != "." ] && [ "$out_name" != ".." ] || {
+  echo "Invalid backup destination." >&2
+  exit 1
+}
+[ ! -L "$out_parent/$out_name" ] || {
+  echo "Backup destination must not be a symbolic link." >&2
+  exit 1
+}
+[ -d "$out_parent" ] || { echo "Backup destination directory does not exist." >&2; exit 1; }
+canonical_root="$(CDPATH= cd -P "$ROOT" && pwd -P)" || exit 1
+if [ -d "$out_parent/$out_name" ]; then
+  canonical_destination="$(CDPATH= cd -P "$out_parent/$out_name" && pwd -P)" || exit 1
+else
+  canonical_parent="$(CDPATH= cd -P "$out_parent" && pwd -P)" || exit 1
+  canonical_destination="$canonical_parent/$out_name"
+fi
+case "$canonical_destination" in
+  "$canonical_root"|"$canonical_root"/*)
+    echo "Backup destination must be outside the Linux rootfs." >&2
+    exit 1
+    ;;
+esac
+tmp="${out}.partial.$$"
+fifo="${tmp}.fifo"
+[ ! -e "$tmp" ] || { echo "Temporary backup already exists: $tmp" >&2; exit 1; }
+[ ! -e "$fifo" ] || { echo "Temporary backup pipe already exists: $fifo" >&2; exit 1; }
+if ! mkfifo "$fifo"; then
+  echo "Could not create temporary backup pipe." >&2
+  exit 1
+fi
+
+# Keep tar and gzip as separate, directly tracked processes. Using tar -czf
+# would make tar spawn gzip internally, leaving that compression child outside
+# the process runner's direct-child cleanup boundary.
+tar_pid=
+gzip_pid=
+child_pid=
+cleanup() {
+  status="$1"
+  trap - HUP INT TERM
+  for pid in "$tar_pid" "$gzip_pid" "$child_pid"; do
+    if [ -n "$pid" ]; then
+      kill "$pid" 2>/dev/null || :
+    fi
+  done
+  for pid in "$tar_pid" "$gzip_pid" "$child_pid"; do
+    if [ -n "$pid" ]; then
+      wait "$pid" 2>/dev/null || :
+    fi
+  done
+  tar_pid=
+  gzip_pid=
+  child_pid=
+  rm -f "$tmp" "$fifo"
+  exit "$status"
+}
+trap 'cleanup 129' HUP
+trap 'cleanup 130' INT
+trap 'cleanup 143' TERM
+
+run_child() {
+  "$@" &
+  child_pid=$!
+  wait "$child_pid"
+  status=$?
+  child_pid=
+  return "$status"
+}
+
+echo "Backing up $d rootfs to $out..."
+gzip < "$fifo" > "$tmp" &
+gzip_pid=$!
+tar -C "$ROOT" -cf - . > "$fifo" &
+tar_pid=$!
+
+tar_status=0
+gzip_status=0
+wait "$tar_pid" || tar_status=$?
+tar_pid=
+wait "$gzip_pid" || gzip_status=$?
+gzip_pid=
+
+if [ "$tar_status" -eq 0 ] && [ "$gzip_status" -eq 0 ] && run_child gzip -t "$tmp"; then
+  if run_child mv -f "$tmp" "$out"; then
+    trap - HUP INT TERM
+    rm -f "$fifo"
+    echo "Backup completed: $out"
+    echo "Note: shared home files are not included."
+    exit 0
+  fi
+fi
+trap - HUP INT TERM
+rm -f "$tmp" "$fifo"
+echo "Backup failed; incomplete output was discarded." >&2
+exit 1

@@ -1,0 +1,73 @@
+#!/bin/sh
+# Runs inside the Debian proot: a full virtual machine (own Linux kernel) with real root,
+# systemd and Docker. Emulated (no KVM), so it is much slower than the phone itself.
+#   sa4c-vm [start|setup|delete]      SA4C_VM_RAM=1024 (MB)  SA4C_VM_CPUS=4  SA4C_VM_DISK=16G
+set -eu
+DIR="${SA4C_VM_DIR:-/root/sa4c-vm}"
+RAM="${SA4C_VM_RAM:-1024}"
+CPUS="${SA4C_VM_CPUS:-4}"
+SIZE="${SA4C_VM_DISK:-16G}"
+BASE="${SA4C_VM_URL:-https://cloud.debian.org/images/cloud/trixie/latest}"
+
+case "${SA4C_VM_ARCH:-$(uname -m)}" in
+  aarch64|arm64) ARCH=arm64; QEMU=qemu-system-aarch64; PKGS="qemu-system-arm qemu-efi-aarch64" ;;
+  x86_64|amd64)  ARCH=amd64; QEMU=qemu-system-x86_64; PKGS="qemu-system-x86" ;;
+  *) echo "sa4c-vm: needs a 64-bit CPU" >&2; exit 1 ;;
+esac
+IMAGE="debian-13-nocloud-$ARCH.qcow2"
+DISK="$DIR/disk.qcow2"
+
+setup() {
+  if ! command -v "$QEMU" >/dev/null || ! command -v qemu-img >/dev/null || ! command -v curl >/dev/null; then
+    echo "Installing QEMU (large download)..."
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $PKGS qemu-utils curl ca-certificates
+  fi
+  [ -f "$DISK" ] && return 0
+  mkdir -p "$DIR"
+  echo "Downloading $IMAGE (about 400 MB)..."
+  want=$(curl -fsSL "$BASE/SHA512SUMS" | awk -v f="$IMAGE" '$2 == f {print $1}')
+  [ -n "$want" ] || { echo "sa4c-vm: no checksum for $IMAGE - stopped" >&2; exit 1; }
+  curl -fL -C - -o "$DIR/$IMAGE.part" "$BASE/$IMAGE"
+  got=$(sha512sum "$DIR/$IMAGE.part" | awk '{print $1}')
+  if [ "$got" != "$want" ]; then
+    rm -f "$DIR/$IMAGE.part"
+    echo "sa4c-vm: checksum mismatch - download removed, run again" >&2
+    exit 1
+  fi
+  qemu-img resize "$DIR/$IMAGE.part" "$SIZE"
+  mv "$DIR/$IMAGE.part" "$DISK"
+}
+
+start() {
+  setup
+  cat <<MSG
+
+Starting the VM. The first boot can take several minutes. You are logged in as root.
+  First boot, to use the whole disk:
+    apt update && apt install -y cloud-guest-utils && growpart /dev/vda 1 && resize2fs /dev/vda1
+  Docker:    apt install -y docker.io && docker run hello-world
+  Shut down: poweroff        Force quit: Ctrl+A then X
+Ports on the phone: 127.0.0.1:2222 -> VM 22, 127.0.0.1:8080 -> VM 80
+
+MSG
+  set -- -m "$RAM" -smp "$CPUS" -accel tcg,thread=multi -nographic \
+    -drive "file=$DISK,if=virtio,format=qcow2,file.locking=off" \
+    -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:8080-:80"
+  if [ "$ARCH" = arm64 ]; then
+    set -- -M virt -cpu cortex-a72 -bios /usr/share/qemu-efi-aarch64/QEMU_EFI.fd "$@"
+  else
+    set -- -M q35 -cpu max "$@"
+  fi
+  exec "$QEMU" "$@"
+}
+
+case "${1:-start}" in
+  start) start ;;
+  setup) setup; echo "Ready. Run: sa4c-vm" ;;
+  delete)
+    printf 'Delete the VM disk and everything in it? [y/N] '
+    read -r a
+    [ "$a" = y ] && rm -rf "$DIR" && echo "Deleted." ;;
+  *) echo "usage: sa4c-vm [start|setup|delete]" >&2; exit 2 ;;
+esac

@@ -1,0 +1,3 @@
+#!/system/bin/sh
+if [ $# -eq 0 ]; then t=$(cat); else t="$*"; fi
+exec "$SA4C_PREFIX/api/sa4c-api" clipboard-set "$t"

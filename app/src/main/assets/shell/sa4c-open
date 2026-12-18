@@ -1,0 +1,3 @@
+#!/system/bin/sh
+[ $# -eq 0 ] && { echo "usage: sa4c-open <file-or-url>" >&2; exit 1; }
+exec "$SA4C_PREFIX/api/sa4c-api" open "$1"

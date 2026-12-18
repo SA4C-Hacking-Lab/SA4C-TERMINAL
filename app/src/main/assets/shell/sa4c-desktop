@@ -1,0 +1,23 @@
+#!/bin/sh
+# sa4c-desktop [start|stop]  - XFCE desktop via VNC inside this Linux (run inside Alpine/Ubuntu/Debian/Kali).
+set -e
+cmd="${1:-start}"
+if [ "$cmd" = "stop" ]; then vncserver -kill :1 2>/dev/null || true; echo "stopped"; exit 0; fi
+if ! command -v vncserver >/dev/null 2>&1 || ! command -v startxfce4 >/dev/null 2>&1; then
+  echo "Installing desktop packages (large download)..."
+  if command -v apk >/dev/null 2>&1; then
+    apk update && apk add xfce4 xfce4-terminal tigervnc dbus-x11 font-dejavu perl
+  else
+    apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y xfce4 xfce4-terminal tigervnc-standalone-server dbus-x11
+  fi
+fi
+mkdir -p "$HOME/.vnc"
+if [ ! -f "$HOME/.vnc/passwd" ]; then
+  echo "Choose a VNC password (6+ characters):"
+  vncpasswd
+fi
+printf '#!/bin/sh\nunset SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS\nexec dbus-launch startxfce4\n' > "$HOME/.vnc/xstartup"
+chmod +x "$HOME/.vnc/xstartup"
+vncserver -kill :1 >/dev/null 2>&1 || true
+vncserver :1 -geometry 1280x720 -localhost yes
+echo "Desktop running. Connect a VNC viewer app to 127.0.0.1:5901"

@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# ubuntu - enter or run a command inside ubuntu (via proot)
+exec "$SA4C_PREFIX/bin/sa4c-distro" ubuntu "$@"

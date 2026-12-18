@@ -1,0 +1,58 @@
+#!/system/bin/sh
+# sa4c-restore <alpine|ubuntu|debian|kali> <backup.tar.gz>
+# Validates and extracts to staging before swapping; preserves the previous rootfs.
+d="$1"; f="$2"
+case "$d" in alpine|ubuntu|debian|kali) ;; *) echo "usage: sa4c-restore <alpine|ubuntu|debian|kali> <backup.tar.gz>" >&2; exit 2 ;; esac
+[ -n "$f" ] && [ -f "$f" ] || { echo "Backup file not found." >&2; exit 2; }
+[ ! -L "$f" ] || { echo "Backup file must not be a symbolic link." >&2; exit 2; }
+ROOT="$(dirname "$SA4C_PREFIX")/distro/$d"
+PARENT="$(dirname "$ROOT")"
+[ ! -L "$PARENT" ] || { echo "Linux data directory must not be a symbolic link: $PARENT" >&2; exit 1; }
+STAGE="${ROOT}.restore-staging"
+BACKUP="${ROOT}.pre-restore-backup"
+for path in "$ROOT" "$STAGE" "$BACKUP"; do
+  [ ! -L "$path" ] || { echo "Restore path must not be a symbolic link: $path" >&2; exit 1; }
+done
+[ -d "$PARENT" ] || { echo "Linux data directory not found." >&2; exit 1; }
+[ ! -e "$BACKUP" ] || { echo "A previous recovery backup exists at $BACKUP; preserve or move it before retrying." >&2; exit 1; }
+[ ! -e "$STAGE" ] || { echo "A previous restore staging directory exists at $STAGE; inspect or move it before retrying." >&2; exit 1; }
+gzip -t "$f" || { echo "Backup gzip integrity check failed." >&2; exit 1; }
+# Reject absolute paths and parent-directory traversal before extraction.
+if ! tar -tzf "$f" | awk '
+  {
+    name=$0
+    sub(/^\.\//, "", name)
+    if (name ~ /^\//) bad=1
+    n=split(name, part, "/")
+    for (i=1; i<=n; i++) if (part[i] == "..") bad=1
+    if (name == ".sa4c-installed") marker=1
+  }
+  END { if (bad || !marker) exit 1 }
+'; then
+  echo "Backup archive is unsafe or missing the SA4C install marker." >&2
+  exit 1
+fi
+mkdir -p "$STAGE" || { echo "Could not create restore staging directory." >&2; exit 1; }
+if ! tar -xzf "$f" -C "$STAGE"; then
+  rm -rf "$STAGE"
+  echo "Extraction failed; current Linux environment was not changed." >&2
+  exit 1
+fi
+if [ ! -f "$STAGE/.sa4c-installed" ]; then
+  rm -rf "$STAGE"
+  echo "Backup marker missing after extraction; current Linux environment was not changed." >&2
+  exit 1
+fi
+if [ -e "$ROOT" ] && ! mv "$ROOT" "$BACKUP"; then
+  rm -rf "$STAGE"
+  echo "Could not preserve the current Linux environment; restore cancelled." >&2
+  exit 1
+fi
+if ! mv "$STAGE" "$ROOT"; then
+  [ ! -e "$BACKUP" ] || mv "$BACKUP" "$ROOT"
+  rm -rf "$STAGE"
+  echo "Could not activate restored environment; previous environment was recovered when possible." >&2
+  exit 1
+fi
+echo "Restore completed: $d"
+[ ! -e "$BACKUP" ] || echo "Previous environment preserved at: $BACKUP"

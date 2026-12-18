@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# apk - Alpine package tool, run inside the Alpine root filesystem.
+exec "$SA4C_PREFIX/bin/sa4c-distro" alpine /sbin/apk "$@"

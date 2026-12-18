@@ -1,0 +1,40 @@
+#!/system/bin/sh
+# Open a local HTML document in the built-in SA4C preview.
+set -eu
+if [ "$#" -lt 1 ]; then
+  echo "Usage: sa4c-html <file.html>"
+  exit 2
+fi
+target="$1"
+case "$target" in
+  /sa4c-home/*|/home/sa4c/*|/*) ;;
+  *) target="$PWD/$target" ;;
+esac
+lower_target="$(printf '%s' "$target" | tr '[:upper:]' '[:lower:]')"
+case "$lower_target" in
+  *.html|*.htm) ;;
+  *) echo "sa4c-html: expected an .html or .htm file" >&2; exit 2 ;;
+esac
+api_dir="${SA4C_PREFIX:?SA4C_PREFIX is not set}/var/api"
+mkdir -p "$api_dir"
+request_id="html-$$-$(date +%s)"
+request="$api_dir/$request_id.req"
+response="$api_dir/$request_id.resp"
+trap 'rm -f "$request" "$response"' EXIT HUP INT TERM
+printf 'preview-html %s\n' "$target" > "$request"
+attempt=0
+while [ ! -f "$response" ]; do
+  attempt=$((attempt + 1))
+  if [ "$attempt" -gt 100 ]; then
+    echo "sa4c-html: preview request timed out" >&2
+    exit 1
+  fi
+  sleep 0.1
+done
+result="$(cat "$response")"
+rm -f "$response"
+if [ "$result" != "OK" ]; then
+  printf '%s\n' "$result" >&2
+  exit 1
+fi
+echo "SA4C HTML preview opened."

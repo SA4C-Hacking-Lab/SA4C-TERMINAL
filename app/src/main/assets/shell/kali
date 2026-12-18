@@ -1,0 +1,4 @@
+#!/system/bin/sh
+# kali - enter or run a command inside kali (via proot)
+if [ "$1" = "--root" ]; then shift; exec "$SA4C_PREFIX/bin/sa4c-distro" --root kali "$@"; fi
+exec "$SA4C_PREFIX/bin/sa4c-distro" kali "$@"

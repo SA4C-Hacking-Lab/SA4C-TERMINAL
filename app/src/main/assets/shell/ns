@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# SA4C NetHunter shortcut: open the installed Kali environment.
+exec "$SA4C_PREFIX/bin/kali" "$@"

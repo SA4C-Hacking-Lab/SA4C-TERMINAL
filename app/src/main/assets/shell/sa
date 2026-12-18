@@ -1,0 +1,119 @@
+#!/system/bin/sh
+# SA4C first-party package interface. Native distro tools are implementation details.
+STATE="${SA4C_PREFIX:?SA4C_PREFIX is not set}/etc/pkg-distro"
+DISTRO="${SA4C_DISTRO:-$(cat "$STATE" 2>/dev/null)}"
+if [ -z "$DISTRO" ]; then
+  for candidate in kali ubuntu debian alpine; do
+    [ -f "$(dirname "$SA4C_PREFIX")/distro/$candidate/.sa4c-installed" ] && { DISTRO="$candidate"; break; }
+  done
+fi
+[ -n "$DISTRO" ] || DISTRO=alpine
+D="$SA4C_PREFIX/bin/sa4c-distro"
+ROOTFS="$(dirname "$SA4C_PREFIX")/distro/$DISTRO"
+STAMP="$SA4C_PREFIX/etc/index-$DISTRO.stamp"
+usage() {
+  cat <<USAGE
+SA4C Package Manager (active environment: $DISTRO)
+Usage: sa <command> [packages...]
+  use <alpine|ubuntu|debian|kali>  select Linux environment
+  update                          refresh package indexes
+  upgrade                         upgrade installed packages
+  install <name...>               install packages
+  remove <name...>                remove packages
+  search <query>                  search packages
+  list-installed                  list installed packages
+  info <package>                  show package information
+  clean                           clear package cache
+  shell                           enter selected Linux environment
+Also accepted: add, del, purge, list, show, full-upgrade, autoclean; -y/-q flags are ignored.
+USAGE
+}
+cmd="${1:-help}"; [ "$#" -gt 0 ] && shift
+
+# Accept apt/apk/pkg style spellings.
+case "$cmd" in
+  add) cmd=install ;;
+  del|uninstall|purge|autoremove) cmd=remove ;;
+  list|ls) cmd=list-installed ;;
+  show) cmd=info ;;
+  full-upgrade|dist-upgrade) cmd=upgrade ;;
+  autoclean) cmd=clean ;;
+esac
+# `autoremove` has no package list; do not remove anything by accident.
+if [ "${1:-}" = "" ] && [ "$cmd" = remove ]; then echo "sa remove: package required" >&2; exit 2; fi
+
+if [ "$cmd" = use ]; then
+  case "${1:-}" in
+    alpine|ubuntu|debian|kali)
+      mkdir -p "$(dirname "$STATE")" || exit 1
+      printf '%s\n' "$1" > "$STATE" || exit 1
+      echo "SA4C environment: $1"
+      [ -f "$(dirname "$SA4C_PREFIX")/distro/$1/.sa4c-installed" ] || echo "Note: $1 is not installed yet. Install it from the Shell tab first." >&2
+      exit 0 ;;
+    *) echo "sa use: choose alpine, ubuntu, debian or kali" >&2; exit 2 ;;
+  esac
+fi
+case "$cmd" in
+  help|-h|--help) usage; exit 0 ;;
+  install|upgrade|remove|search|list-installed|info|clean|update|shell) ;;
+  *) echo "sa: unknown command '$cmd'" >&2; usage >&2; exit 2 ;;
+esac
+
+# Drop confirmation/quiet flags (we always run non-interactively); apk has no --no-install-recommends.
+n=$#; i=0
+while [ "$i" -lt "$n" ]; do
+  a="$1"; shift
+  case "$a" in
+    -y|--yes|--assume-yes|-q|-qq) ;;
+    --no-install-recommends) [ "$DISTRO" = alpine ] || set -- "$@" "$a" ;;
+    *) set -- "$@" "$a" ;;
+  esac
+  i=$((i+1))
+done
+
+if [ "$DISTRO" = alpine ]; then
+  do_update() { "$D" --root alpine /sbin/apk update; }
+else
+  do_update() { "$D" --root "$DISTRO" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update; }
+fi
+
+# A fresh rootfs has no package index, and an old one makes downloads 404: refresh when missing or older than 7 days.
+ensure_index() {
+  if [ -f "$STAMP" ] && [ -z "$(find "$STAMP" -mtime +7 2>/dev/null)" ]; then return 0; fi
+  echo "sa: refreshing package index for $DISTRO..." >&2
+  do_update || { echo "sa: index refresh failed (check your network connection)" >&2; return 1; }
+  mkdir -p "$(dirname "$STAMP")" 2>/dev/null
+  : > "$STAMP"
+}
+
+if [ "$cmd" = update ]; then
+  do_update; rc=$?
+  if [ "$rc" -eq 0 ]; then mkdir -p "$(dirname "$STAMP")" 2>/dev/null; : > "$STAMP"; fi
+  exit $rc
+fi
+case "$cmd" in install|upgrade|search|info) ensure_index || exit 1 ;; esac
+
+if [ "$DISTRO" = alpine ]; then
+  case "$cmd" in
+    upgrade) exec "$D" --root alpine /sbin/apk upgrade ;;
+    install) [ "$#" -gt 0 ] || { echo "sa install: package required" >&2; exit 2; }; exec "$D" --root alpine /sbin/apk add "$@" ;;
+    remove) exec "$D" --root alpine /sbin/apk del "$@" ;;
+    search) exec "$D" --root alpine /sbin/apk search -v "$@" ;;
+    list-installed) exec "$D" --root alpine /sbin/apk list -I ;;
+    info) exec "$D" --root alpine /sbin/apk info -a "$@" ;;
+    clean) exec "$D" --root alpine /sbin/apk cache clean ;;
+    shell) exec "$D" alpine ;;
+  esac
+else
+  case "$cmd" in
+    upgrade) exec "$D" --root "$DISTRO" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get -y upgrade ;;
+    install) [ "$#" -gt 0 ] || { echo "sa install: package required" >&2; exit 2; }; exec "$D" --root "$DISTRO" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" ;;
+    remove) exec "$D" --root "$DISTRO" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get remove -y "$@" ;;
+    search) exec "$D" --root "$DISTRO" /usr/bin/apt-cache search "$@" ;;
+    list-installed) exec "$D" --root "$DISTRO" /usr/bin/apt list --installed ;;
+    info) exec "$D" --root "$DISTRO" /usr/bin/apt-cache show "$@" ;;
+    clean) exec "$D" --root "$DISTRO" /usr/bin/apt-get clean ;;
+    shell) exec "$D" "$DISTRO" ;;
+  esac
+fi
+exit 127

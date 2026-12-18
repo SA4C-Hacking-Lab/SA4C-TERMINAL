@@ -1,0 +1,10 @@
+#!/system/bin/sh
+# sa4c-vm [start|setup|delete] - virtual machine with real systemd and Docker, hosted by Debian.
+if [ ! -f "$(dirname "$SA4C_PREFIX")/distro/debian/.sa4c-installed" ]; then
+  echo "sa4c-vm needs Debian first: open the Shell tab and tap 'Install Debian'." >&2
+  exit 127
+fi
+mkdir -p "$HOME/.sa4c" && cp "$SA4C_PREFIX/bin/sa4c-vm-guest" "$HOME/.sa4c/vm.sh" || exit 1
+exec "$SA4C_PREFIX/bin/sa4c-distro" debian /usr/bin/env \
+  SA4C_VM_RAM="${SA4C_VM_RAM:-1024}" SA4C_VM_CPUS="${SA4C_VM_CPUS:-4}" SA4C_VM_DISK="${SA4C_VM_DISK:-16G}" \
+  /bin/sh /sa4c-home/.sa4c/vm.sh "$@"

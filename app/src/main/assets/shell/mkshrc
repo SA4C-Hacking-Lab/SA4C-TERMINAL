@@ -1,0 +1,25 @@
+# SA4C-TERMINAL interactive shell setup (sourced by mksh via $ENV).
+case "$-" in *i*) ;; *) return 0 ;; esac
+
+# Short prompt: the full app data path wraps over three lines on a phone.
+PS1='$(if [ "$PWD" = "$HOME" ]; then echo "~"; else echo "${PWD##*/}"; fi) $ '
+alias ll='ls -la'
+alias la='ls -A'
+alias ..='cd ..'
+alias update='sa update'
+alias upgrade='sa upgrade'
+alias pkg='sa'
+
+if [ -z "$SA4C_MOTD_SHOWN" ]; then
+  export SA4C_MOTD_SHOWN=1
+  echo "SA4C-TERMINAL - real shell with PTY"
+  found=""
+  for d in alpine ubuntu debian kali; do
+    [ -f "$(dirname "$SA4C_PREFIX")/distro/$d/.sa4c-installed" ] && found="$found $d"
+  done
+  if [ -n "$found" ]; then
+    echo "Installed Linux:$found   (type the name to enter, e.g. 'ubuntu')   sa install <name>"
+  else
+    echo "Tap Alpine / Ubuntu / Kali above to install a real Linux (sa, apt, apk)."
+  fi
+fi

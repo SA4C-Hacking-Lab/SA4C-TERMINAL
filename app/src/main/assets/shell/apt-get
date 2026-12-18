@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# apt-get - alias of sa (the SA4C package manager)
+exec "${SA4C_PREFIX:?SA4C_PREFIX is not set}/bin/sa" "$@"

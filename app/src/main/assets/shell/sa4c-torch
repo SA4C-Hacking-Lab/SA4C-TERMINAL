@@ -1,0 +1,2 @@
+#!/system/bin/sh
+case "$1" in on|off) exec "$SA4C_PREFIX/api/sa4c-api" torch "$1" ;; *) echo "usage: sa4c-torch on|off" >&2; exit 2 ;; esac

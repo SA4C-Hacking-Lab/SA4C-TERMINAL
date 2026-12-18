@@ -1,0 +1,15 @@
+#!/system/bin/sh
+# sa4c-tasker enable|disable - let Tasker/MacroDroid run scripts from ~/.tasker
+d="$HOME/.tasker"
+case "$1" in
+  enable)
+    mkdir -p "$d" && chmod 700 "$d"
+    t=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    printf '%s' "$t" > "$d/token" && chmod 600 "$d/token"
+    echo "Send a broadcast:"
+    echo "  action: com.sa4c.terminal.RUN_SCRIPT   package: com.sa4c.liton"
+    echo "  extras: token:$t   script:<file in ~/.tasker>"
+    ;;
+  disable) rm -f "$d/token" && echo "Disabled." ;;
+  *) echo "usage: sa4c-tasker enable|disable" >&2; exit 2 ;;
+esac

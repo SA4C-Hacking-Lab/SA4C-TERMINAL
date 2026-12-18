@@ -1,0 +1,92 @@
+#!/system/bin/sh
+# sa4c-distro [--root] <alpine|ubuntu|debian|kali> [command [args...]]
+# Linux shells start as an unprivileged user. --root requests PRoot simulated root only.
+ROOT_MODE=0
+if [ "$1" = "--root" ]; then ROOT_MODE=1; shift; fi
+DISTRO="$1"
+[ -z "$DISTRO" ] && { echo "usage: sa4c-distro [--root] <alpine|ubuntu|debian|kali> [command...]" >&2; exit 2; }
+shift
+unset LD_PRELOAD
+: "${SA4C_PREFIX:?PREFIX is not set}"
+ROOTFS="$(dirname "$SA4C_PREFIX")/distro/$DISTRO"
+PROOT="$SA4C_PREFIX/bin/proot"
+
+if [ ! -x "$PROOT" ] || [ ! -f "$ROOTFS/.sa4c-installed" ]; then
+  echo "$DISTRO is not installed yet." >&2
+  echo "Open the Shell tab and tap the '$DISTRO' install button." >&2
+  exit 127
+fi
+
+export PROOT_TMP_DIR="${TMPDIR:-$SA4C_PREFIX/tmp}"
+mkdir -p "$PROOT_TMP_DIR" "$ROOTFS/root" "$ROOTFS/sa4c-home" "$ROOTFS/tmp" "$ROOTFS/home/sa4c" 2>/dev/null
+# Provision a non-root login account in the private rootfs (not Android device accounts).
+if [ -f "$ROOTFS/etc/passwd" ] && ! grep -q '^sa4c:' "$ROOTFS/etc/passwd"; then
+  printf 'sa4c:x:10000:10000:SA4C User:/home/sa4c:/bin/bash\n' >> "$ROOTFS/etc/passwd"
+fi
+if [ -f "$ROOTFS/etc/group" ] && ! grep -q '^sa4c:' "$ROOTFS/etc/group"; then
+  printf 'sa4c:x:10000:\n' >> "$ROOTFS/etc/group"
+fi
+chmod 0777 "$ROOTFS/home/sa4c" "$ROOTFS/tmp" 2>/dev/null || true
+# Some Android kernels/seccomp policies kill proot's seccomp accelerator, so it is off by default.
+# Set SA4C_PROOT_FAST=1 to try the faster mode.
+[ -n "$SA4C_PROOT_FAST" ] || export PROOT_NO_SECCOMP=1
+
+# Files Android hides from apps (top, ps, free need them): provide harmless stand-ins.
+FAKE="$SA4C_PREFIX/var/fakeproc"
+mkdir -p "$FAKE"
+EXTRA=""
+if [ ! -r /proc/stat ]; then
+  if [ ! -f "$FAKE/stat" ]; then
+    n=$(nproc 2>/dev/null || echo 1)
+    { echo "cpu  1000 0 1000 100000 0 0 0 0 0 0"; i=0; while [ "$i" -lt "$n" ]; do echo "cpu$i 1000 0 1000 100000 0 0 0 0 0 0"; i=$((i+1)); done
+      echo "intr 0"; echo "ctxt 0"; echo "btime 1700000000"; echo "processes 1"; echo "procs_running 1"; echo "procs_blocked 0"; } > "$FAKE/stat"
+  fi
+  EXTRA="$EXTRA -b $FAKE/stat:/proc/stat"
+fi
+if [ ! -r /proc/loadavg ]; then
+  [ -f "$FAKE/loadavg" ] || echo "0.00 0.00 0.00 1/1 1" > "$FAKE/loadavg"
+  EXTRA="$EXTRA -b $FAKE/loadavg:/proc/loadavg"
+fi
+if [ ! -r /proc/vmstat ]; then
+  [ -f "$FAKE/vmstat" ] || printf 'nr_free_pages 100000\nnr_anon_pages 100000\npgfault 0\n' > "$FAKE/vmstat"
+  EXTRA="$EXTRA -b $FAKE/vmstat:/proc/vmstat"
+fi
+# Phone storage (after termux-setup-storage / storage permission).
+if [ -r /storage/emulated/0 ]; then
+  mkdir -p "$ROOTFS/sdcard" 2>/dev/null
+  EXTRA="$EXTRA -b /storage/emulated/0:/sdcard"
+fi
+
+# Termux's proot (bundled in the APK) keeps its loader and libraries next to our helpers.
+if [ -f "$SA4C_PREFIX/libexec/proot/loader" ]; then
+  export PROOT_LOADER="$SA4C_PREFIX/libexec/proot/loader"
+  [ -f "$SA4C_PREFIX/libexec/proot/loader32" ] && export PROOT_LOADER_32="$SA4C_PREFIX/libexec/proot/loader32"
+  export LD_LIBRARY_PATH="$SA4C_PREFIX/lib"
+  unset PROOT_NO_SECCOMP
+  EXTRA="$EXTRA --sysvipc -L"
+fi
+
+if [ $# -eq 0 ]; then
+  if [ -x "$ROOTFS/bin/bash" ]; then set -- /bin/bash -l; else set -- /bin/sh -l; fi
+fi
+
+if [ "$ROOT_MODE" -eq 1 ]; then
+  PROOT_ID="-0"
+  LOGIN_HOME="/root"
+  LOGIN_USER="root"
+  WORK_DIR="/root"
+else
+  PROOT_ID="-i 10000:10000"
+  LOGIN_HOME="/home/sa4c"
+  LOGIN_USER="sa4c"
+  WORK_DIR="/home/sa4c"
+fi
+
+exec "$PROOT" --link2symlink --kill-on-exit $PROOT_ID -r "$ROOTFS" -w "$WORK_DIR" \
+  -b /dev -b /proc -b /sys \
+  -b /proc/self/fd:/dev/fd -b /proc/self/fd/0:/dev/stdin \
+  -b /proc/self/fd/1:/dev/stdout -b /proc/self/fd/2:/dev/stderr \
+  -b "$HOME:/sa4c-home" -b "$SA4C_PREFIX:/sa4c-prefix" $EXTRA \
+  /usr/bin/env -i HOME="$LOGIN_HOME" USER="$LOGIN_USER" LOGNAME="$LOGIN_USER" SA4C_DISTRO="$DISTRO" SA4C_PREFIX=/sa4c-prefix TERM="${TERM:-xterm-256color}" LANG=C.UTF-8 \
+  PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games \
+  "$@"

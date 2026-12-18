@@ -1,0 +1,22 @@
+#!/system/bin/sh
+# sa4c-api <command> [args...]  - talk to the SA4C-TERMINAL app (clipboard, toast, vibrate, ...).
+# The app must be running. Used by the termux-* compatible commands.
+D="$SA4C_PREFIX/var/api"
+[ -d "$D" ] || { echo "sa4c-api: app bridge not available" >&2; exit 1; }
+id="$$.$(date +%s)"
+printf '%s' "$*" | tr '\n' '\036' > "$D/$id.tmp" && mv "$D/$id.tmp" "$D/$id.req" || exit 1
+i=0
+while [ ! -f "$D/$id.resp" ]; do
+  sleep 0.1
+  i=$((i + 1))
+  if [ "$i" -gt 100 ]; then
+    rm -f "$D/$id.req"
+    echo "sa4c-api: no answer - is the SA4C-TERMINAL app open?" >&2
+    exit 1
+  fi
+done
+out=$(cat "$D/$id.resp")
+rm -f "$D/$id.resp"
+[ -n "$out" ] && printf '%s\n' "$out"
+case "$out" in error:*) exit 1 ;; esac
+exit 0
