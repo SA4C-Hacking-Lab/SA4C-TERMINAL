@@ -1,0 +1,6 @@
+{
+  "name": "SA4C-TERMINAL",
+  "description": "Modern high-power Android terminal emulator with multi-ecosystem package managers, Linux PRoot distros (Kali, Ubuntu, Arch), Windows QEMU/Wine orchestration, and GitHub Actions APK build pipeline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
