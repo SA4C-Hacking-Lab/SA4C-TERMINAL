@@ -1,0 +1,75 @@
+name: SA4C Android Unit Tests
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "terminal-emulator/**"
+      - "terminal-view/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/android-unit-tests.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "terminal-emulator/**"
+      - "terminal-view/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/android-unit-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sa4c-android-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Compile Android sources and run JVM tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          mkdir -p "$SDK_DIR/licenses"
+          printf "\\n24333f8a63b6825ea9c5514f83c2829b004d1fee\\nd56f5187479451eabf01fb78af6dfcb131a6481e\\n8933bad161af4178b1185d1a37fbf41ea5269c55\\n" >> "$SDK_DIR/licenses/android-sdk-license"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-test-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-test-
+
+      - name: Run unit tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace

@@ -1,0 +1,194 @@
+name: Build SA4C-TERMINAL APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_final_build:
+        description: 'Confirm that this is an intentional APK build (leave false during development)'
+        required: true
+        default: false
+        type: boolean
+      build_type:
+        description: 'Build variant (debug or release)'
+        required: true
+        default: 'debug'
+        type: choice
+        options:
+          - debug
+          - release
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sa4c-terminal-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    if: ${{ inputs.confirm_final_build == true }}
+    name: Assemble SA4C-TERMINAL APK
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Bundle and validate SA4C native bootstrap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGES_REPO: ${{ vars.PACKAGES_REPO }}
+        run: |
+          mkdir -p app/src/main/assets
+          gh release download apt-aarch64 --repo "${PACKAGES_REPO:-SA4C-Hacking-Lab/SA4C-PACKAGES}" -p bootstrap-aarch64.zip -p bootstrap-manifest.json -D app/src/main/assets \
+            || { echo "::error::SA4C bootstrap or manifest is missing. Build the base bootstrap first."; exit 1; }
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path("app/src/main/assets")
+          manifest = json.loads((root / "bootstrap-manifest.json").read_text())
+          archive = root / "bootstrap-aarch64.zip"
+          entry = next((item for item in manifest.get("files", []) if item.get("name") == archive.name), None)
+          if manifest.get("app_package") != "com.sa4c.liton" or not entry:
+              sys.exit("Bootstrap manifest does not identify the SA4C app package and archive")
+          data = archive.read_bytes()
+          if len(data) != entry.get("size") or hashlib.sha256(data).hexdigest() != entry.get("sha256"):
+              sys.exit("Bootstrap archive does not match its published manifest")
+          print("Verified SA4C bootstrap manifest, size and SHA-256.")
+          PY
+          mkdir -p /tmp/sa4c-bootstrap-check
+          unzip -t app/src/main/assets/bootstrap-aarch64.zip
+          unzip -q app/src/main/assets/bootstrap-aarch64.zip -d /tmp/sa4c-bootstrap-check
+          test -x /tmp/sa4c-bootstrap-check/bin/bash || { echo "::error::Bootstrap is missing executable bash."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-check/etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh || { echo "::error::Bootstrap second-stage setup script is missing."; exit 1; }
+          test -s /tmp/sa4c-bootstrap-check/SYMLINKS.txt || { echo "::error::Bootstrap symlink metadata is missing."; exit 1; }
+          if grep -R -a -n -E '/data/data/com\.termux(/|$)|/data/user/0/com\.termux(/|$)' /tmp/sa4c-bootstrap-check; then
+            echo "::error::Incompatible bootstrap: it contains the upstream Termux app-private path. Rebuild the bootstrap with APP_ID=com.sa4c.liton."
+            exit 1
+          fi
+          grep -R -a -q 'com.sa4c.liton' /tmp/sa4c-bootstrap-check || {
+            echo "::error::Bootstrap does not contain the SA4C application id; refusing to package it."
+            exit 1
+          }
+
+      - name: Bundle SA4C Linux runtime (needed for Linux environments)
+        run: python3 .github/fetch-proot.py
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          packages: >
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
+            ndk;29.0.14206865
+
+      - name: Ensure Android SDK Licenses Accepted
+        shell: bash
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          mkdir -p "$SDK_DIR/licenses"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\nd56f5187479451eabf01fb78af6dfcb131a6481e\n8933bad161af4178b1185d1a37fbf41ea5269c55\n" >> "$SDK_DIR/licenses/android-sdk-license"
+          SDKMGR="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          if [ -n "$SDKMGR" ]; then
+            yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Cache Gradle packages and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Ensure debug keystore exists for CI build
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=SA4C-TERMINAL,OU=CI,O=SA4C,L=Android,S=NA,C=US"
+          fi
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew || true
+
+      - name: Build Debug APK
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # Annotations can be read on the run page without opening the full log.
+      - name: Show compile errors
+        if: failure()
+        run: |
+          [ -f build.log ] || exit 0
+          msg=$( { grep -E '^e: |error:' build.log | head -n 30; grep -A8 'What went wrong' build.log | head -n 20; } \
+            | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Build errors::$msg"
+
+      - name: Build Release APK (when keystore secrets are configured)
+        if: ${{ github.event.inputs.build_type == 'release' || env.KEYSTORE_BASE64 != '' }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+            export KEYSTORE_PATH="$PWD/my-upload-key.jks"
+            ./gradlew assembleRelease --no-daemon --stacktrace
+          else
+            echo "No KEYSTORE_BASE64 secret found; skipping signed release build."
+          fi
+
+      - name: Rename APK outputs
+        run: |
+          mkdir -p dist-apk
+          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk dist-apk/SA4C-TERMINAL-debug.apk
+          fi
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk dist-apk/SA4C-TERMINAL-release.apk
+            cp app/build/outputs/apk/release/app-release.apk dist-apk/SA4C-TERMINAL.apk
+          elif [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk dist-apk/SA4C-TERMINAL.apk
+          fi
+
+      - name: Upload SA4C-TERMINAL APK Artifact (optional when Actions storage is full)
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: SA4C-TERMINAL-APK
+          path: dist-apk/*.apk
+          retention-days: 30
+
+      
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: sa4c-terminal-second-edition-${{ github.run_number }}-${{ github.run_attempt }}
+          name: SA4C-TERMINAL Second Edition Build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: |
+            dist-apk/SA4C-TERMINAL.apk
+            dist-apk/SA4C-TERMINAL-debug.apk
+            dist-apk/SA4C-TERMINAL-release.apk
+          fail_on_unmatched_files: false
