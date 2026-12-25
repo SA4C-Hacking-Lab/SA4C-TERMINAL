@@ -7,6 +7,9 @@ if [ -z "$DISTRO" ]; then
     [ -f "$(dirname "$SA4C_PREFIX")/distro/$candidate/.sa4c-installed" ] && { DISTRO="$candidate"; break; }
   done
 fi
+# SA4C native userland (apt from the SA4C repository) is the default once it is installed.
+NP="$(dirname "$SA4C_PREFIX")/usr"
+if [ -z "$DISTRO" ] && [ -f "$NP/.sa4c-native" ]; then DISTRO=native; fi
 [ -n "$DISTRO" ] || DISTRO=alpine
 D="$SA4C_PREFIX/bin/sa4c-distro"
 ROOTFS="$(dirname "$SA4C_PREFIX")/distro/$DISTRO"
@@ -15,7 +18,7 @@ usage() {
   cat <<USAGE
 SA4C Package Manager (active environment: $DISTRO)
 Usage: sa <command> [packages...]
-  use <alpine|ubuntu|debian|kali>  select Linux environment
+  use <native|alpine|ubuntu|debian|kali>  select environment
   update                          refresh package indexes
   upgrade                         upgrade installed packages
   install <name...>               install packages
@@ -44,13 +47,13 @@ if [ "${1:-}" = "" ] && [ "$cmd" = remove ]; then echo "sa remove: package requi
 
 if [ "$cmd" = use ]; then
   case "${1:-}" in
-    alpine|ubuntu|debian|kali)
+    native|alpine|ubuntu|debian|kali)
       mkdir -p "$(dirname "$STATE")" || exit 1
       printf '%s\n' "$1" > "$STATE" || exit 1
       echo "SA4C environment: $1"
-      [ -f "$(dirname "$SA4C_PREFIX")/distro/$1/.sa4c-installed" ] || echo "Note: $1 is not installed yet. Install it from the Shell tab first." >&2
+      [ "$1" = native ] || [ -f "$(dirname "$SA4C_PREFIX")/distro/$1/.sa4c-installed" ] || echo "Note: $1 is not installed yet. Install it from the Shell tab first." >&2
       exit 0 ;;
-    *) echo "sa use: choose alpine, ubuntu, debian or kali" >&2; exit 2 ;;
+    *) echo "sa use: choose native, alpine, ubuntu, debian or kali" >&2; exit 2 ;;
   esac
 fi
 case "$cmd" in
@@ -58,6 +61,16 @@ case "$cmd" in
   install|upgrade|remove|search|list-installed|info|clean|update|shell) ;;
   *) echo "sa: unknown command '$cmd'" >&2; usage >&2; exit 2 ;;
 esac
+
+if [ "$DISTRO" = native ]; then
+  [ -x "$NP/bin/apt" ] || { echo "sa: SA4C native runtime is not installed" >&2; exit 1; }
+  case "$cmd" in
+    list-installed) exec "$NP/bin/apt" list --installed ;;
+    info) exec "$NP/bin/apt" show "$@" ;;
+    shell) exec "$NP/bin/bash" -l ;;
+    *) exec "$NP/bin/apt" "$cmd" "$@" ;;
+  esac
+fi
 
 # Drop confirmation/quiet flags (we always run non-interactively); apk has no --no-install-recommends.
 n=$#; i=0
