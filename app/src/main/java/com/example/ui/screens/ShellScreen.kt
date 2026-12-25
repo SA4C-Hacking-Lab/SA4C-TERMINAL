@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import com.termux.terminal.TerminalSession
@@ -203,16 +204,19 @@ private fun SplitTerminals(vm: ShellViewModel) {
             key(session) {
               Column(
                 modifier = Modifier.weight(columnWeights[c]).fillMaxHeight()
-                  .border(1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0xFF2A3744))
-                  .padding(1.dp)
+                  .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0xFF2A3744))
+                  .padding(if (selected) 3.dp else 1.dp)
+                  .alpha(if (selected) 1f else 0.55f)
               ) {
                 Text(
-                  "${index + 1}: ${session.title?.takeIf { it.isNotBlank() } ?: "shell"}",
-                  color = if (selected) MaterialTheme.colorScheme.primary else Color(0xFFB0BAC5),
-                  fontSize = 10.sp,
+                  (if (selected) "▶ TYPING HERE · " else "") +
+                    "${index + 1}: ${session.title?.takeIf { it.isNotBlank() } ?: "shell"}",
+                  color = if (selected) Color.Black else Color(0xFFB0BAC5),
+                  fontSize = 11.sp,
                   fontFamily = FontFamily.Monospace,
                   maxLines = 1,
-                  modifier = Modifier.fillMaxWidth().background(Color(0xFF111820))
+                  modifier = Modifier.fillMaxWidth()
+                    .background(if (selected) MaterialTheme.colorScheme.primary else Color(0xFF111820))
                     .clickable { vm.selectSession(index) }.padding(horizontal = 6.dp),
                 )
                 TerminalPane(

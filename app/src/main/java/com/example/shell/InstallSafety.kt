@@ -60,11 +60,13 @@ object InstallSafety {
 
   /** Rejects absolute paths, platform-confusing separators and parent-directory traversal. */
   fun isSafeArchiveEntry(name: String): Boolean {
-    if (name.isEmpty() || name.indexOf('\u0000') >= 0 || name.startsWith("/") || name.contains('\\')) return false
+    if (name.isEmpty() || name.indexOf('\u0000') >= 0 || name.startsWith("/")) return false
     var normalized = name.trimEnd('/')
     while (normalized.startsWith("./")) normalized = normalized.removePrefix("./")
     if (normalized.isEmpty() || normalized == ".") return true
-    return normalized.split('/').none { it == ".." }
+    // A backslash is an ordinary character in Linux file names (systemd units use "\x2d"), so it is
+    // accepted; ".." is still refused between either kind of separator.
+    return normalized.split('/', '\\').none { it == ".." }
   }
 
   /** Verifies the POSIX tar header checksum (checksum bytes are treated as ASCII spaces). */
