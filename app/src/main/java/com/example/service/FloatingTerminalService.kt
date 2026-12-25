@@ -112,6 +112,8 @@ class FloatingTerminalService : Service() {
       true
     }
     bar.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    val minimize = TextView(this).apply { text = "—"; setTextColor(Color.WHITE); setPadding(pad * 2, pad, pad * 2, pad) }
+    bar.addView(minimize)
     bar.addView(close)
 
     val view = TerminalView(this, null)
@@ -131,6 +133,45 @@ class FloatingTerminalService : Service() {
 
     root.addView(bar)
     root.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+    // Drag this corner to make the window bigger or smaller.
+    val grip = TextView(this).apply {
+      text = "◢ resize"
+      setTextColor(Color.WHITE)
+      setBackgroundColor(Color.rgb(27, 37, 48))
+      gravity = Gravity.END
+      setPadding(pad, pad / 2, pad, pad / 2)
+    }
+    var startWidth = 0
+    var startHeight = 0
+    grip.setOnTouchListener { _, e ->
+      when (e.action) {
+        MotionEvent.ACTION_DOWN -> {
+          startWidth = params.width
+          startHeight = params.height
+          downX = e.rawX
+          downY = e.rawY
+        }
+        MotionEvent.ACTION_MOVE -> {
+          val min = (160 * metrics.density).toInt()
+          params.width = (startWidth + (e.rawX - downX).toInt()).coerceIn(min, maxOf(min, metrics.widthPixels))
+          params.height = (startHeight + (e.rawY - downY).toInt()).coerceIn(min, maxOf(min, metrics.heightPixels))
+          wm.updateViewLayout(root, params)
+        }
+      }
+      true
+    }
+    root.addView(grip)
+
+    var fullHeight = params.height
+    minimize.setOnClickListener {
+      val hide = view.visibility == android.view.View.VISIBLE
+      if (hide) fullHeight = params.height
+      view.visibility = if (hide) android.view.View.GONE else android.view.View.VISIBLE
+      grip.visibility = view.visibility
+      params.height = if (hide) WindowManager.LayoutParams.WRAP_CONTENT else fullHeight
+      wm.updateViewLayout(root, params)
+    }
     wm.addView(root, params)
     window = root
     view.requestFocus()

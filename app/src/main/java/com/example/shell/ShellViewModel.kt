@@ -94,8 +94,27 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   val installState: StateFlow<InstallState> = _installState
   private var installJob: Job? = null
 
-  /** The TerminalView currently shown (set by the screen). */
+  /** The focused TerminalView; extra keys and paste go here. */
   var activeView: TerminalView? = null
+
+  /** Every TerminalView on screen, so that all split panes redraw while their programs run. */
+  val paneViews = mutableMapOf<TerminalSession, TerminalView>()
+
+  var splitView by mutableStateOf(prefs.getBoolean("split_view", false))
+    private set
+  var splitColumns by mutableIntStateOf(prefs.getInt("split_columns", 1).coerceIn(1, MAX_SPLIT_COLUMNS))
+    private set
+
+  fun toggleSplit() {
+    splitView = !splitView
+    prefs.edit().putBoolean("split_view", splitView).apply()
+    if (splitView && sessions.size < 2) newSession()
+  }
+
+  fun cycleSplitColumns() {
+    splitColumns = splitColumns % MAX_SPLIT_COLUMNS + 1
+    prefs.edit().putInt("split_columns", splitColumns).apply()
+  }
 
   val activeSession: TerminalSession?
     get() = sessions.getOrNull(activeIndex)
@@ -106,6 +125,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       withContext(Dispatchers.IO) {
         installer.installScripts()
         setUpNative()
+        repairNative()
       }
       apiBridge =
         ApiBridge(
@@ -115,6 +135,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
           .also { it.start() }
       ready = true
       if (sessions.isEmpty()) newSession()
+      withContext(Dispatchers.IO) { installSmartShell() }
     }
   }
 
@@ -172,12 +193,65 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       downloaded?.delete()
     }
   }
+  /** Fixes known problems of the native runtime, so that users never have to type repair commands. */
+  private fun repairNative() {
+    if (!nativeReady) return
+    val prefix = NativeBootstrap.prefix(ShellEnv.filesDir(ctx))
+    // The repository only publishes Packages and Packages.gz: asking for .xz etc. first printed 404 errors.
+    runCatching {
+      val dir = File(prefix, "etc/apt/apt.conf.d").apply { mkdirs() }
+      File(dir, "99sa4c").writeText("Acquire::CompressionTypes::Order:: \"gz\";\n")
+    }.onFailure { Log.w(TAG, "Could not write apt settings", it) }
+    // Old bootstraps contain dpkg-perl without its dependency clang, which makes every apt install fail.
+    if (File(prefix, "var/lib/dpkg/info/dpkg-perl.list").exists() && !File(prefix, "bin/clang").exists()) {
+      runCatching {
+        runNative("repair.log", "dpkg", "--remove", "dpkg-scanpackages", "dpkg-perl")
+      }.onFailure { Log.w(TAG, "Could not repair the package database", it) }
+    }
+  }
+
+  /** Runs a program of the native runtime without a terminal; its output goes to [logName]. */
+  private fun runNative(logName: String, program: String, vararg args: String): Int {
+    val prefix = NativeBootstrap.prefix(ShellEnv.filesDir(ctx))
+    val pb = ProcessBuilder(listOf(File(prefix, "bin/$program").path) + args)
+    pb.environment().clear()
+    ShellEnv.build(ctx, native = true).forEach { pb.environment()[it.substringBefore('=')] = it.substringAfter('=') }
+    pb.environment()["DEBIAN_FRONTEND"] = "noninteractive"
+    pb.redirectErrorStream(true).redirectOutput(File(ShellEnv.filesDir(ctx), logName))
+    return pb.start().waitFor()
+  }
+
+  private fun smartShellConfig() = File(NativeBootstrap.prefix(ShellEnv.filesDir(ctx)), "etc/sa4c.zshrc")
+
+  /** Installs zsh with suggestions and highlighting once, in the background. Retried on the next start. */
+  private suspend fun installSmartShell() {
+    if (!nativeReady || smartShellConfig().exists()) return
+    val installed =
+      runCatching {
+        runNative("smart-shell.log", "apt-get", "update")
+        runNative("smart-shell.log", "apt-get", "install", "-y", "sa4c-zsh") == 0
+      }.getOrDefault(false)
+    if (installed) withContext(Dispatchers.Main) { notice = "Smart shell is ready. Open a new tab (+) to use it." }
+  }
+
+  /** zsh once it is installed, unless the user created ~/.sa4c/use-bash. */
+  private fun smartShell(): File? {
+    val zsh = File(NativeBootstrap.prefix(ShellEnv.filesDir(ctx)), "bin/zsh")
+    if (!zsh.canExecute() || !smartShellConfig().exists() || File(installer.homeDir, ".sa4c/use-bash").exists()) return null
+    val rc = File(installer.homeDir, ".zshrc")
+    if (!rc.exists()) rc.writeText("source ${smartShellConfig().path}\n# Your own settings go below this line.\n")
+    return zsh
+  }
+
   // ---- sessions ---------------------------------------------------------------------------------
 
   fun newSession(startCommand: String? = null) {
     if (isClearing) return
     val home = installer.homeDir.absolutePath
-    val shell = if (nativeReady) "${NativeBootstrap.prefix(ShellEnv.filesDir(ctx)).path}/bin/bash" else "/system/bin/sh"
+    val zsh = if (nativeReady && startCommand == null) smartShell() else null
+    val shell =
+      zsh?.path
+        ?: if (nativeReady) "${NativeBootstrap.prefix(ShellEnv.filesDir(ctx)).path}/bin/bash" else "/system/bin/sh"
     val name = shell.substringAfterLast('/')
     val args =
       when {
@@ -185,7 +259,9 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         nativeReady -> arrayOf(name, "-l")
         else -> arrayOf(name)
       }
-    val session = TerminalSession(shell, home, args, ShellEnv.build(ctx, nativeReady), 4000, sessionClient)
+    var env = ShellEnv.build(ctx, nativeReady)
+    if (zsh != null) env = env.map { if (it.startsWith("SHELL=")) "SHELL=${zsh.path}" else it }.toTypedArray()
+    val session = TerminalSession(shell, home, args, env, 4000, sessionClient)
     // A newly selected tab must never inherit Ctrl/Alt toggles from the previous session.
     terminalModifierState.clear()
     lastCreateElapsedRealtime = SystemClock.elapsedRealtime()
@@ -216,6 +292,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   private fun removeSession(s: TerminalSession) {
     val idx = sessions.indexOf(s)
     if (idx < 0) return
+    paneViews.remove(s)
     if (idx == activeIndex) terminalModifierState.clear()
     sessions.removeAt(idx)
     if (sessions.isEmpty()) {
@@ -353,7 +430,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     theme = name
     prefs.edit().putString("theme", name).apply()
     sessions.forEach { it.emulator?.mColors?.reset() }
-    activeView?.invalidate()
+    paneViews.values.forEach { it.invalidate() }
   }
 
   /** User scripts stored in ~/.shortcuts. */
@@ -443,7 +520,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   val sessionClient =
     object : TerminalSessionClient {
       override fun onTextChanged(changedSession: TerminalSession) {
-        val v = activeView
+        val v = paneViews[changedSession]
         if (v != null && v.currentSession === changedSession) v.onScreenUpdated()
       }
 
@@ -472,11 +549,11 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       }
 
       override fun onColorsChanged(session: TerminalSession) {
-        activeView?.onScreenUpdated()
+        paneViews[session]?.onScreenUpdated()
       }
 
       override fun onTerminalCursorStateChange(state: Boolean) {
-        activeView?.invalidate()
+        paneViews.values.forEach { it.invalidate() }
       }
 
       override fun setTerminalShellPid(session: TerminalSession, pid: Int) {}
@@ -538,5 +615,6 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
   companion object {
     private const val TAG = "SA4C-Shell"
+    private const val MAX_SPLIT_COLUMNS = 3
   }
 }

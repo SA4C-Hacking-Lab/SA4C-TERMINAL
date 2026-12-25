@@ -7,6 +7,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
+import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import com.termux.terminal.TerminalSession
+import com.termux.view.TerminalViewClient
 import android.view.KeyEvent
 import com.example.service.FloatingTerminalService
 import android.provider.Settings
@@ -133,16 +148,121 @@ fun ShellScreen(vm: ShellViewModel) {
 
 @Composable
 private fun TerminalHost(vm: ShellViewModel) {
+  if (vm.splitView && vm.sessions.size > 1) {
+    SplitTerminals(vm)
+  } else {
+    val session = vm.activeSession ?: return
+    TerminalPane(vm, session, selected = true, fontSp = vm.fontSp, modifier = Modifier.fillMaxSize())
+  }
+}
+
+/** All tabs at once, in a grid. Drag the grey bars to resize rows and columns. */
+@Composable
+private fun SplitTerminals(vm: ShellViewModel) {
+  val sessions = vm.sessions.toList()
+  val columns = vm.splitColumns.coerceAtMost(sessions.size)
+  val rows = sessions.chunked(columns)
+  val rowWeights = remember(rows.size) { mutableStateListOf<Float>().apply { repeat(rows.size) { add(1f) } } }
+  val columnWeights = remember(columns) { mutableStateListOf<Float>().apply { repeat(columns) { add(1f) } } }
+  var heightPx by remember { mutableIntStateOf(1) }
+  var widthPx by remember { mutableIntStateOf(1) }
+
+  Column(
+    modifier = Modifier.fillMaxSize().onSizeChanged {
+      heightPx = it.height.coerceAtLeast(1)
+      widthPx = it.width.coerceAtLeast(1)
+    }
+  ) {
+    rows.forEachIndexed { r, row ->
+      if (r > 0) {
+        Box(
+          modifier = Modifier.fillMaxWidth().height(10.dp).background(Color(0xFF2A3744))
+            .draggable(
+              orientation = Orientation.Vertical,
+              state = rememberDraggableState { dy -> moveWeight(rowWeights, r - 1, dy / heightPx * rowWeights.sum()) },
+            )
+        )
+      }
+      Row(modifier = Modifier.weight(rowWeights[r]).fillMaxWidth()) {
+        for (c in 0 until columns) {
+          if (c > 0) {
+            Box(
+              modifier = Modifier.width(10.dp).fillMaxHeight().background(Color(0xFF2A3744))
+                .draggable(
+                  orientation = Orientation.Horizontal,
+                  state = rememberDraggableState { dx -> moveWeight(columnWeights, c - 1, dx / widthPx * columnWeights.sum()) },
+                )
+            )
+          }
+          val session = row.getOrNull(c)
+          if (session == null) {
+            Box(modifier = Modifier.weight(columnWeights[c]).fillMaxHeight())
+          } else {
+            val index = r * columns + c
+            val selected = index == vm.activeIndex
+            key(session) {
+              Column(
+                modifier = Modifier.weight(columnWeights[c]).fillMaxHeight()
+                  .border(1.dp, if (selected) MaterialTheme.colorScheme.primary else Color(0xFF2A3744))
+                  .padding(1.dp)
+              ) {
+                Text(
+                  "${index + 1}: ${session.title?.takeIf { it.isNotBlank() } ?: "shell"}",
+                  color = if (selected) MaterialTheme.colorScheme.primary else Color(0xFFB0BAC5),
+                  fontSize = 10.sp,
+                  fontFamily = FontFamily.Monospace,
+                  maxLines = 1,
+                  modifier = Modifier.fillMaxWidth().background(Color(0xFF111820))
+                    .clickable { vm.selectSession(index) }.padding(horizontal = 6.dp),
+                )
+                TerminalPane(
+                  vm, session, selected,
+                  fontSp = (vm.fontSp - 2).coerceAtLeast(8),
+                  modifier = Modifier.weight(1f).fillMaxWidth(),
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/** Moves size from the neighbour after [index] to [index], keeping both usable. */
+private fun moveWeight(weights: MutableList<Float>, index: Int, delta: Float) {
+  if (index + 1 >= weights.size) return
+  val pair = weights[index] + weights[index + 1]
+  val min = minOf(0.3f, pair / 2)
+  val first = (weights[index] + delta).coerceIn(min, pair - min)
+  weights[index] = first
+  weights[index + 1] = pair - first
+}
+
+@Composable
+private fun TerminalPane(vm: ShellViewModel, session: TerminalSession, selected: Boolean, fontSp: Int, modifier: Modifier) {
   val context = LocalContext.current
-  val session = vm.activeSession ?: return
   val typeface = remember(context) { ResourcesCompat.getFont(context, R.font.jetbrains_mono) }
-  val textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, vm.fontSp.toFloat(), context.resources.displayMetrics).toInt()
+  val textPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fontSp.toFloat(), context.resources.displayMetrics).toInt()
 
   AndroidView(
-    modifier = Modifier.fillMaxSize(),
+    modifier = modifier.clipToBounds(),
     factory = { ctx ->
       TerminalView(ctx, null).apply {
-        setTerminalViewClient(vm.viewClient)
+        val view = this
+        // Same behaviour for every pane, except that a tap selects the tapped pane.
+        setTerminalViewClient(
+          object : TerminalViewClient by vm.viewClient {
+            override fun onSingleTapUp(e: MotionEvent) {
+              view.requestFocus()
+              vm.activeView = view
+              val index = vm.sessions.indexOf(view.currentSession)
+              if (index >= 0) vm.selectSession(index)
+              (ctx.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                .showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+            }
+          }
+        )
         // The text-selection "More" button calls showContextMenu(); without a listener the menu was empty.
         setOnCreateContextMenuListener { menu, _, _ -> buildTerminalMenu(this, vm, menu) }
         isFocusable = true
@@ -151,22 +271,29 @@ private fun TerminalHost(vm: ShellViewModel) {
       }
     },
     update = { view ->
-      vm.activeView = view
       // Order matters: setTextSize creates the renderer that setTypeface reads (NPE otherwise).
       view.setTextSize(textPx)
       typeface?.let { view.setTypeface(it) }
       // The renderer only paints cells that differ from the theme background, so the view paints it.
       vm.theme // recompose when the theme changes
       view.setBackgroundColor(TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND])
-      if (view.currentSession !== session) {
-        view.attachSession(session)
-        // Request focus only when a different PTY session is attached. Re-requesting it on
+      val changed = view.currentSession !== session
+      if (changed) view.attachSession(session)
+      vm.paneViews.entries.removeAll { it.value === view && it.key !== session }
+      vm.paneViews[session] = view
+      if (selected) {
+        vm.activeView = view
+        // Request focus only when this pane becomes selected or shows another session: doing it on
         // every recomposition can steal focus from controls and repeatedly summon the IME.
-        view.requestFocus()
+        if (changed || view.tag != true) view.requestFocus()
       }
+      view.tag = selected
       view.onScreenUpdated()
     },
-    onRelease = { view -> if (vm.activeView === view) vm.activeView = null },
+    onRelease = { view ->
+      vm.paneViews.entries.removeAll { it.value === view }
+      if (vm.activeView === view) vm.activeView = null
+    },
   )
 }
 
@@ -232,6 +359,18 @@ private fun TabsRow(vm: ShellViewModel) {
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
+    Surface(
+      color = if (vm.splitView) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color(0xFF1B2530),
+      shape = MaterialTheme.shapes.small,
+      modifier = Modifier.clickable { vm.toggleSplit() },
+    ) {
+      Text(if (vm.splitView) "▦ Split on" else "▦ Split", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+    }
+    if (vm.splitView) {
+      Surface(color = Color(0xFF1B2530), shape = MaterialTheme.shapes.small, modifier = Modifier.clickable { vm.cycleSplitColumns() }) {
+        Text("${vm.splitColumns} col", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+      }
+    }
     vm.sessions.forEachIndexed { index, s ->
       val selected = index == vm.activeIndex
       val title = s.title?.takeIf { it.isNotBlank() }?.take(18) ?: "shell"
@@ -363,7 +502,7 @@ private val commands =
 
 // Native runtime commands use the SA4C package interface.
 private val nativeCommands =
-  listOf("sa4c-help", "sa update", "sa list-installed", "sa search ", "sa install ", "sa use alpine", "sa use ubuntu", "sa use kali", "sa4c-html index.html", "alpine", "ubuntu", "kali", "ns", "kali --root", "exit", "clear")
+  listOf("sa4c-help", "sa update && sa install sa4c-suite", "sa-help list", "sa update", "sa list-installed", "sa search ", "sa install ", "sa use alpine", "sa use ubuntu", "sa use kali", "sa4c-html index.html", "alpine", "ubuntu", "kali", "ns", "kali --root", "exit", "clear")
 
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable
@@ -388,6 +527,7 @@ private fun ExtraKeysRow(vm: ShellViewModel) {
       "Colour theme" to { picker = "theme" },
       "Run a shortcut" to { picker = "run" },
       "Floating window" to { float() },
+      (if (vm.splitView) "Split screen: turn off" else "Split screen: turn on") to { vm.toggleSplit() },
       "Allow storage access" to { vm.requestStorage() },
       (if (vm.wakeLock) "Wake lock: turn off" else "Wake lock: turn on") to { vm.setWakeLock(!vm.wakeLock) },
       "Keep running in background" to { vm.keepAlive() },

@@ -90,7 +90,7 @@ class ApiBridge(private val dir: File, private val backend: ApiBackend, private 
       "battery" -> backend.batteryJson() + "\n"
       "notify" -> { backend.notify(unescape(arg.substringBefore('\u001f')), unescape(arg.substringAfter('\u001f', ""))); "" }
       "open" -> if (backend.open(unescape(arg))) "" else "error: cannot open\n"
-      "preview-html" -> if (backend.previewHtml(unescape(arg))) "OK\n" else "error: HTML preview rejected\n"
+      "preview-html" -> if (backend.previewHtml(unescape(arg))) "OK\n" else "error: HTML preview rejected. The file must exist inside ~ (not phone storage), end in .html and be under 2 MB.\n"
       "wake-lock" -> { backend.wakeLock(true); "" }
       "wake-unlock" -> { backend.wakeLock(false); "" }
       "storage-setup" -> { backend.setupStorage(); "Requesting storage permission on the phone screen...\n" }
