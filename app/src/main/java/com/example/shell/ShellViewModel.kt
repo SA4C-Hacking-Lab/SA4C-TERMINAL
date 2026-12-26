@@ -61,6 +61,9 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   var altOn: Boolean
     get() = terminalModifierState.altOn
     set(value) { terminalModifierState.altOn = value }
+  var shiftOn: Boolean
+    get() = terminalModifierState.shiftOn
+    set(value) { terminalModifierState.shiftOn = value }
   var fontSp by mutableIntStateOf(prefs.getInt("font_sp", 12).coerceIn(8, 30))
   var titleTick by mutableIntStateOf(0)
   val installedDistros = mutableStateListOf<Distro>().apply { addAll(Distro.values().filter { installer.isInstalled(it) }) }
@@ -348,6 +351,8 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     if (altOn) mod = mod or KeyHandler.KEYMOD_ALT
     ctrlOn = false
     altOn = false
+    if (shiftOn) mod = mod or KeyHandler.KEYMOD_SHIFT
+    shiftOn = false
     return mod
   }
 
@@ -361,6 +366,9 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   fun sendText(text: String) {
     val v = activeView ?: return
     var i = 0
+    @Suppress("NAME_SHADOWING")
+    val text = if (shiftOn) text.replaceFirstChar { it.uppercaseChar() } else text
+    shiftOn = false
     val modifiers = OneShotTerminalModifiers(ctrlOn, altOn)
     ctrlOn = false
     altOn = false
@@ -635,7 +643,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
       override fun readControlKey(): Boolean = ctrlOn.also { if (it) ctrlOn = false }
       override fun readAltKey(): Boolean = altOn.also { if (it) altOn = false }
-      override fun readShiftKey(): Boolean = false
+      override fun readShiftKey(): Boolean = shiftOn.also { if (it) shiftOn = false }
       override fun readFnKey(): Boolean = false
 
       override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?): Boolean = false

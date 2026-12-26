@@ -121,9 +121,19 @@ fun ShellScreen(vm: ShellViewModel, onMenu: () -> Unit = {}) {
     }
   }
 
+  LaunchedEffect(Unit) {
+    com.example.shell.PendingOpen.file.collect { name ->
+      if (name != null) {
+        com.example.shell.PendingOpen.file.value = null
+        vm.runInNewTab("cd \"\$HOME/opened\" && ls -l")
+        vm.notice = "Saved to ~/opened/$name"
+      }
+    }
+  }
+
   Column(modifier = Modifier.fillMaxSize().background(TerminalBg).imePadding()) {
     // Terminal-only mode: the tab bar appears once there is something to switch between.
-    if (vm.sessions.size > 1 || vm.splitView) TabsRow(vm)
+    TabsRow(vm) // always visible: + and Split must stay reachable
     if (!imeVisible) InstallBanner(vm, installState)
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -594,6 +604,8 @@ private fun ExtraKeysRow(vm: ShellViewModel, onMenu: () -> Unit) {
         KeyChip("END", key) { vm.sendKey(KeyEvent.KEYCODE_MOVE_END) }
         KeyChip("PGUP", key) { vm.sendKey(KeyEvent.KEYCODE_PAGE_UP) }
         KeyChip("PGDN", key) { vm.sendKey(KeyEvent.KEYCODE_PAGE_DOWN) }
+        KeyChip("SHIFT", Modifier.weight(1.4f), active = vm.shiftOn) { vm.shiftOn = !vm.shiftOn }
+        KeyChip("WIN", key, active = vm.altOn) { vm.altOn = !vm.altOn } // terminal Meta = ESC prefix
       }
       Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val key = Modifier.weight(1f)

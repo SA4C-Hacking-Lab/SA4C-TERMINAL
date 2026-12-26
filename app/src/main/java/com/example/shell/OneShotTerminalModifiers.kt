@@ -28,9 +28,11 @@ internal class OneShotTerminalModifiers(ctrl: Boolean, alt: Boolean) {
 internal class TerminalModifierState {
   var ctrlOn by mutableStateOf(false)
   var altOn by mutableStateOf(false)
+  var shiftOn by mutableStateOf(false)
 
   fun clear() {
     ctrlOn = false
     altOn = false
+    shiftOn = false
   }
 }
