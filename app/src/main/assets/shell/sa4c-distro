@@ -52,6 +52,44 @@ if [ ! -r /proc/vmstat ]; then
   [ -f "$FAKE/vmstat" ] || printf 'nr_free_pages 100000\nnr_anon_pages 100000\npgfault 0\n' > "$FAKE/vmstat"
   EXTRA="$EXTRA -b $FAKE/vmstat:/proc/vmstat"
 fi
+for n in uptime version; do
+  if [ ! -r "/proc/$n" ]; then
+    if [ "$n" = uptime ]; then echo "1000.00 1000.00" > "$FAKE/$n"; else echo "Linux version 6.6.0 (sa4c)" > "$FAKE/$n"; fi
+    EXTRA="$EXTRA -b $FAKE/$n:/proc/$n"
+  fi
+done
+# libselinux inside the guest sees Android's SELinux and aborts "su". An empty folder hides it.
+mkdir -p "$SA4C_PREFIX/var/noselinux"
+EXTRA="$EXTRA -b $SA4C_PREFIX/var/noselinux:/sys/fs/selinux"
+# Kali: nmap without Android root, and no "minimal installation" notice on a larger image.
+if [ "$DISTRO" = kali ]; then
+  if [ -x "$ROOTFS/usr/lib/nmap/nmap" ]; then
+    mkdir -p "$ROOTFS/usr/local/bin"
+    cat > "$ROOTFS/usr/local/bin/nmap" <<'NMAP'
+#!/bin/sh
+# SA4C: there is no raw socket access without Android root, so nmap runs unprivileged.
+n=$#
+while [ "$n" -gt 0 ]; do
+  a=$1; shift; n=$((n-1))
+  if [ "$a" = "-sS" ]; then echo "SA4C: SYN scan needs root; using a TCP connect scan (-sT)." >&2; a=-sT; fi
+  set -- "$@" "$a"
+done
+exec /usr/lib/nmap/nmap --unprivileged "$@"
+NMAP
+    chmod 755 "$ROOTFS/usr/local/bin/nmap"
+  fi
+  if [ "$(cat "$ROOTFS/.sa4c-installed" 2>/dev/null)" != minimal ]; then
+    touch "$ROOTFS/root/.hushlogin" "$ROOTFS/home/sa4c/.hushlogin" 2>/dev/null
+  fi
+fi
+# Android has no /dev/shm; PostgreSQL, Python multiprocessing and browsers need it.
+mkdir -p "$ROOTFS/tmp/shm" && chmod 1777 "$ROOTFS/tmp/shm" 2>/dev/null
+EXTRA="$EXTRA -b $ROOTFS/tmp/shm:/dev/shm"
+# Faster apt under proot: no fsync after every file, no translation downloads.
+if [ -d "$ROOTFS/etc/dpkg/dpkg.cfg.d" ] && [ -d "$ROOTFS/etc/apt/apt.conf.d" ]; then
+  echo force-unsafe-io > "$ROOTFS/etc/dpkg/dpkg.cfg.d/sa4c-speed"
+  echo 'Acquire::Languages "none";' > "$ROOTFS/etc/apt/apt.conf.d/99sa4c-speed"
+fi
 # Phone storage (after termux-setup-storage / storage permission).
 if [ -r /storage/emulated/0 ]; then
   mkdir -p "$ROOTFS/sdcard" 2>/dev/null

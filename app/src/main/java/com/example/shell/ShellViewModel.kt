@@ -479,14 +479,17 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   // ---- Linux installer --------------------------------------------------------------------------
 
   /** Opens the distro in a new tab; installs it first when missing. */
-  fun openOrInstall(distro: Distro, variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL) {
-    val matchingInstall = if (distro == Distro.KALI) installer.isInstalled(distro, variant) else distro in installedDistros
+  fun openOrInstall(distro: Distro, variant: KaliRootfsVariant? = null) {
+    val matchingInstall = if (distro == Distro.KALI && variant != null) installer.isInstalled(distro, variant) else distro in installedDistros
     if (matchingInstall) {
       runInNewTab(distro.id)
       return
     }
-    installLinux(distro, variant)
+    installLinux(distro, variant ?: installedKaliVariant())
   }
+
+  private fun installedKaliVariant() =
+    KaliRootfsVariant.values().firstOrNull { it.id == installer.installedRelease(Distro.KALI) } ?: KaliRootfsVariant.MINIMAL
 
   /** Opens [distro] if version [release] is installed, otherwise downloads and installs that version. */
   fun openRelease(distro: Distro, release: String) {
@@ -501,7 +504,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
 
   fun installLinux(
     distro: Distro,
-    variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL,
+    variant: KaliRootfsVariant = installedKaliVariant(),
     openWhenDone: Boolean = false,
   ) {
     if (installJob?.isActive == true) return

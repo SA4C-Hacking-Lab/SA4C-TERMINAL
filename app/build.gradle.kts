@@ -56,6 +56,9 @@ android {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
+      // The published APK is this build. A debuggable app runs without ART's optimisations, which makes
+      // Compose and the terminal very slow, so it is switched off. Set to true only while debugging.
+      isDebuggable = false
     }
   }
   compileOptions {
