@@ -188,7 +188,7 @@ fun Sa4cMenu(
     SectionTitle("⭐  BlackHat EL Tools", Purple)
     ToolRow(cliTools, Purple, ::run)
     MenuButton("🕵  BlackHat OSINT Suite", Cyan) { onNavigate(ROUTE_BLACKHAT) }
-    MenuButton("🧰  SA4C Tools (সেক্টর অনুযায়ী)", Orange) { dialog = "sa4ctools" }
+    MenuButton("🧰  SA4C Tools (by sector)", Orange) { dialog = "sa4ctools" }
     MenuButton("📖  Command Guide: SA4C ও Linux/Kali", Cyan) { dialog = "guide" }
     InstalledLinux(shellVm, onOpen = { shellVm.runInNewTab(it.id); onTerminal() })
     MenuButton("🐧  Install Linux (optional): Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }

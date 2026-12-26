@@ -1,66 +1,503 @@
-# SA4C|প্যাকেজ
-sa update|প্যাকেজ তালিকা আপডেট
-sa upgrade|ইনস্টল করা প্যাকেজ আপগ্রেড
-sa search json|প্যাকেজ খোঁজা
-sa info sa4c-editor|প্যাকেজের তথ্য
-sa install sa4c-suite|সব SA4C টুল ইনস্টল
-sa install sa4c-editor|sae এডিটর ইনস্টল
-sa list-installed|ইনস্টল করা তালিকা
-sa clean|ডাউনলোড ক্যাশ মোছা
-# SA4C|সাহায্য ও এডিটর
-sa4c-help|SA4C কমান্ডের সাহায্য
-sa-help list|সব SA4C টুলের তালিকা
-sae notes.txt|ফাইল এডিট করা
-sa4c-html index.html|HTML ফাইল প্রিভিউ
-# Linux/Kali|তারিখ ও সময়
-date|আজকের তারিখ ও সময়
-date +%D|তারিখ, মাস/দিন/বছর
-date +%T|সময়, ঘণ্টা:মিনিট:সেকেন্ড
-date +%H:%M|শুধু ঘণ্টা ও মিনিট
-# Linux/Kali|ফাইল ও ফোল্ডার
-pwd|এখন কোন ফোল্ডারে আছেন
-ls -la|লুকানো ফাইলসহ বিস্তারিত তালিকা
-ls -lt|নতুন পরিবর্তিত ফাইল আগে
-cd ~/opened|ফোল্ডারে যাওয়া
-mkdir -p work/test|ভেতরের ফোল্ডারসহ তৈরি
-touch file{1..10}|file1 থেকে file10 তৈরি (bash)
-cp -r work backup|ফোল্ডার কপি
-mv old.txt new.txt|নাম বদল বা সরানো
-rm -i old.txt|জিজ্ঞেস করে মোছা
-find . -name "*.html"|নাম দিয়ে ফাইল খোঁজা
-# Linux/Kali|লেখা পড়া ও খোঁজা
-cat file.txt|পুরো ফাইল দেখা
-less file.txt|পাতা করে পড়া, q দিয়ে বের হওয়া
-head -n 20 file.txt|প্রথম ২০ লাইন
-tail -f app.log|নতুন লাইন আসতে থাকলে দেখা
-grep -rn "TODO" .|সব ফাইলে লেখা খোঁজা
-wc -l file.txt|লাইন গোনা
-sort names.txt ¦ uniq -c|একই লাইন কয়বার আছে
-sed 's/old/new/g' a.txt|লেখা বদলে দেখানো
-awk '{print $1}' a.txt|প্রতি লাইনের প্রথম শব্দ
-# Linux/Kali|অনুমতি
-chmod +x run.sh|স্ক্রিপ্ট চালানোর অনুমতি
-chmod 600 key.txt|শুধু মালিক পড়তে ও লিখতে পারবে
-id|বর্তমান ইউজার ও গ্রুপ
-# Linux/Kali|প্রসেস ও সিস্টেম
-ps aux|চলমান প্রসেস
-top|সরাসরি CPU ও মেমরি
-kill 1234|PID দিয়ে প্রসেস বন্ধ
-sleep 60 &|ব্যাকগ্রাউন্ডে চালানো
-df -h|স্টোরেজের খালি জায়গা
-du -sh *|কোনটা কত জায়গা নিচ্ছে
-free -h|RAM ব্যবহার
-uname -a|কার্নেলের তথ্য
-history|আগের কমান্ড
-man ls|কমান্ডের ম্যানুয়াল (man থাকলে)
-# Linux/Kali|নেটওয়ার্ক
-ip a|নেটওয়ার্ক ঠিকানা
-ping -c 4 example.com|সংযোগ পরীক্ষা
-curl -I https://example.com|সার্ভারের হেডার
-wget https://example.com/f.zip|ফাইল ডাউনলোড
-ssh user@host|দূরের কম্পিউটারে লগইন
-scp a.txt user@host:~/|SSH দিয়ে ফাইল পাঠানো
-# Linux/Kali|আর্কাইভ
-tar -czf work.tar.gz work|ফোল্ডার কমপ্রেস
-tar -xzf work.tar.gz|খোলা
-unzip app.zip|zip খোলা
+# SA4C|Package manager (sa)
+sa update|Refresh the package lists
+sa upgrade|Upgrade installed packages
+sa full-upgrade|Upgrade, adding or removing packages if needed
+sa install sa4c-suite|Install packages (here: every SA4C tool)
+sa install sa4c-editor|Install the SA Editor
+sa remove sa4c-editor|Remove a package
+sa purge sa4c-editor|Remove a package and its settings
+sa search json|Search for packages
+sa info sa4c-editor|Show package details
+sa list --all|List all packages
+sa list-installed|List installed packages
+sa files sa4c-editor|List the files of a package
+sa which sae|Find which package owns a command
+sa deps sa4c-suite|Show what a package depends on
+sa rdeps python|Show what depends on a package
+sa clean|Delete the download cache
+sa history 20|Show recent package actions
+sa snapshot create before-change|Save the list of installed packages
+sa snapshot list|List snapshots
+sa snapshot rollback before-change|Return to a snapshot
+sa rollback|Undo the last change
+sa lock create sa.lock|Write a lock file of the environment
+sa lock apply sa.lock|Recreate the environment from a lock file
+sa verify|Check installed files
+sa profile list|List ready-made environments
+sa profile show python|Show the packages in a profile
+sa profile install python|Install a profile (web, python, rust, android, ai, net, full)
+sa mirrors list|List download mirrors
+sa mirrors test|Test the mirrors
+sa mirrors fastest|Pick the fastest mirror
+sa doctor --fix|Diagnose and repair common problems
+sa self-update|Update sa itself
+sa edit notes.txt|Open the SA Editor
+sa ask "how do I unzip a file?"|AI helper
+# SA4C|App commands and editor
+sa4c-help|Help for SA4C commands
+sa-help list|List the SA4C tools
+sae notes.txt|Edit a file (Ctrl+K opens the command palette)
+sa4c-html index.html|Preview an HTML file
+# Linux/Kali|Basic Navigation & Session
+pwd|Prints the absolute path of the current working directory.
+date|Displays the system date, time, and time-zone information. The exact output depends on the machine.
+whoami|Prints the username of the account running the current shell.
+clear|Clears the visible terminal screen; it does not delete files or command history.
+ls -la|Lists directory entries. -l requests long details and -a includes hidden entries.
+who|Shows users currently logged in, along with their terminal and login time.
+w|Shows logged-in users and what they are doing, with system load information.
+history|Displays commands recorded in the current shell's history list.
+# Linux/Kali|Files & Directories
+touch notes.txt|Creates an empty file if it does not exist, or updates its timestamps if it does.
+cp notes.txt notes-backup.txt|Copies files. Use -r when copying directories recursively.
+mv notes.txt archive.txt|Moves a file or directory, and is commonly used to rename items.
+rm old-notes.txt|Removes files. This action is generally irreversible from the terminal, so check the path before running it.
+mkdir projects|Creates a directory. Use -p to create missing parent directories as needed.
+rmdir empty-folder|Removes an empty directory; it fails if the directory contains files.
+cd /etc|Changes the shell's current working directory. cd .. moves to the parent directory.
+file report.pdf|Identifies a file's type by examining its contents rather than relying only on its filename extension.
+stat notes.txt|Displays detailed file metadata such as size, permissions, ownership, and timestamps.
+ln -s /var/log system-logs|Creates links. -s creates a symbolic link that points to another file or directory.
+basename /home/paul/docs/report.txt|Prints the final component of a path, usually the filename.
+dirname /home/paul/docs/report.txt|Prints the directory portion of a path.
+du -sh Documents|Estimates disk space used by files and directories. -s summarizes and -h uses readable units.
+df -h|Reports filesystem capacity and free space. -h displays human-readable units.
+tree -L 2 projects|Displays directory contents as a tree. The tree utility may need to be installed separately.
+readlink -f ./notes.txt|Resolves a symbolic link or path and prints its canonical target.
+# Linux/Kali|Reading & Editing Text
+cat notes.txt|Prints file contents to standard output; it can also concatenate multiple files.
+less /var/log/syslog|Views long text one screen at a time. Press q to quit; arrow keys and Page Up/Down navigate.
+more notes.txt|Displays text page by page. It is a simple pager for reading longer files.
+head -n 5 notes.txt|Prints the first lines of a file; -n sets the number of lines.
+tail -n 5 notes.txt|Prints the last lines of a file. tail -f follows new lines appended to a log.
+nano notes.txt|Opens a beginner-friendly terminal text editor. Ctrl+O saves and Ctrl+X exits.
+vi notes.txt|Opens the vi editor. Press i to insert text, Esc to leave insert mode, then :wq to save and quit.
+echo "Hello Linux"|Prints text or variable values. It is also commonly used with shell redirection.
+printf 'User: %s\n' paul|Prints formatted text with predictable formatting, useful in scripts.
+wc -l notes.txt|Counts lines, words, and bytes. -l displays only the line count.
+sort names.txt|Sorts lines alphabetically or numerically depending on the selected options.
+sort names.txt ¦ uniq|Removes or reports adjacent duplicate lines; sorting first groups identical lines together.
+nl notes.txt|Prints a text file with line numbers.
+echo "ready" ¦ tee status.txt|Writes input both to the terminal and to a file. Use -a to append instead of overwrite.
+# Linux/Kali|Text Search & Transformation
+grep -n "error" app.log|Searches text for lines matching a pattern. -n includes line numbers.
+egrep "error¦warning" app.log|Searches using extended regular expressions; grep -E is the modern equivalent.
+fgrep "a.b" notes.txt|Searches for a fixed string rather than interpreting regular-expression symbols; grep -F is the modern equivalent.
+cut -d: -f1 /etc/passwd|Extracts selected character positions or delimiter-separated fields from each input line.
+awk -F: '{print $1}' /etc/passwd|Processes structured text by fields and patterns; this example prints the first colon-separated field.
+sed 's/cat/dog/g' pets.txt|Transforms text streams. This example replaces each occurrence of cat with dog in the output.
+echo 'linux' ¦ tr 'a-z' 'A-Z'|Translates or deletes individual characters in input; often used in pipelines.
+paste first.txt last.txt|Merges corresponding lines from files side by side, using a tab by default.
+join users.txt scores.txt|Joins two sorted files using a common field, similar to a simple database join.
+printf 'a.txt b.txt' ¦ xargs -n1 echo|Builds command arguments from standard input. Use carefully when input contains unusual filenames.
+# Linux/Kali|Compare & Locate
+cmp file1.txt file2.txt|Compares two files byte by byte and reports the first difference.
+diff -u old.txt new.txt|Shows line-by-line differences between text files; unified format is useful for reviewing edits.
+find . -type f -name '*.txt'|Searches directory trees by name, type, size, time, and other conditions.
+locate notes.txt|Finds paths quickly using an indexed database; results may be stale until the database is updated.
+which python3|Shows which executable would run for a command based on the current PATH.
+whereis bash|Locates a command's binary, source, and manual-page files where available.
+type ls|Explains how the shell interprets a command: alias, function, builtin, or executable.
+# Linux/Kali|Calendar & Calculation
+cal|Displays a calendar. Options can show a particular month or year.
+echo '25 / 4' ¦ bc -l|Provides command-line arithmetic; -l loads the math library for decimal calculations.
+seq 1 5|Generates a sequence of numbers, often used in shell loops.
+expr 7 + 5|Evaluates simple expressions. Spaces around operators are required.
+# Linux/Kali|Archives & Compression
+tar -czf backup.tar.gz Documents/|Creates or extracts tar archives. -c creates, -z uses gzip, and -f specifies the archive filename.
+gzip report.txt|Compresses files using gzip; by default the original file is replaced by its compressed form.
+gunzip report.txt.gz|Decompresses gzip files; it is commonly used to restore .gz files.
+zip -r site.zip site/|Creates ZIP archives. -r includes files inside subdirectories.
+unzip site.zip|Extracts files from a ZIP archive into the current directory or a chosen destination.
+bzip2 data.txt|Compresses files using the bzip2 algorithm, often producing smaller files but taking more time.
+bunzip2 data.txt.bz2|Decompresses files compressed with bzip2.
+# Linux/Kali|Download & Web Transfer
+wget https://example.com/file.txt|Downloads files from web or FTP servers and can continue supported interrupted downloads.
+curl -I https://example.com|Transfers data to or from URLs. -I requests response headers only; it is widely used for API checks.
+# Linux/Kali|Package Management & Services
+yum info bash|Manages software packages on compatible RPM-based distributions. Modern systems may use dnf instead.
+rpm -q bash|Queries, verifies, installs, or removes RPM packages. This example checks whether bash is installed.
+systemctl status sshd|Inspects and controls systemd services. The exact service name varies by Linux distribution.
+service sshd status|Uses a compatibility interface to inspect or control services on systems that provide it.
+printenv HOME|Prints environment variables; supplying a variable name prints only that value.
+export APP_MODE=development|Marks a shell variable for inheritance by child processes. It affects the current shell session and its children.
+env|Runs a command with a modified environment or displays the current environment when used without arguments.
+alias ll='ls -lah'|Defines a short shell command name. Aliases are usually session-specific unless saved in a shell startup file.
+# Linux/Kali|Users, Privileges & Permissions
+id paul|Displays a user's numeric UID, primary group, and supplementary group memberships.
+groups paul|Lists the groups to which a user belongs.
+su - paul|Switches to another user account. A login shell loads that user's login environment.
+sudo -l|Runs permitted commands with elevated privileges or lists the user's sudo permissions. Only use authorized privileges.
+chmod 640 notes.txt|Changes file permissions. 640 gives the owner read/write, the group read, and others no access.
+sudo chown paul:paul notes.txt|Changes a file's owner and group. Administrative permission is commonly required.
+passwd|Changes the current user's password after authentication; exact prompts vary by system.
+umask|Displays or sets the default permission mask applied when new files and directories are created.
+# Linux/Kali|Remote Access & Networking
+ssh paul@server.example|Opens an encrypted remote shell session to a server where the user has authorized access.
+scp report.txt paul@server.example:/home/paul/|Copies files securely between local and remote systems over SSH.
+ping -c 4 example.com|Tests basic network reachability using ICMP echo requests; some networks block these packets.
+ip addr show|Displays and manages network interfaces, addresses, and routes. It is the modern replacement for many ifconfig tasks.
+ifconfig|Displays or configures network interfaces on systems where the net-tools package is installed.
+ss -tuln|Displays socket statistics, including listening TCP and UDP ports.
+netstat -tuln|Displays network connections and routing information on systems where net-tools is installed.
+hostname|Displays or sets the system's host name.
+# Linux/Kali|System & Process Monitoring
+uname -a|Prints kernel and operating-system information; -a requests the available system details.
+hostnamectl|Displays or configures host name and related system identity information on systemd-based systems.
+uptime|Shows how long the system has been running, logged-in user count, and load averages.
+free -h|Displays RAM and swap usage in a readable format.
+top|Provides a live, updating view of processes and CPU/memory use. Press q to quit.
+ps aux|Displays a snapshot of running processes. aux is a common BSD-style format for a broad process listing.
+kill 1234|Sends a signal to a process, normally SIGTERM by default. The process ID must be correct and authorized.
+pgrep -a sshd|Finds process IDs by process name and can display matching command lines.
+# Linux/Kali|More essentials
+tail -f app.log|Follow new lines in a log
+xargs -n1 echo < list.txt|Run a command for each item
+ln -s target link|Create a symbolic link
+stat file.txt|Detailed file information
+file photo.jpg|Detect a file type
+sha256sum app.apk|Checksum to verify a file
+tee out.txt < in.txt|Show text and save it
+export PATH=$HOME/bin:$PATH|Add a folder to the command path
+alias ll='ls -la'|Create a short name for a command
+nohup ./job.sh &|Keep a job running after logout
+jobs ; fg %1|List background jobs and bring one back
+git clone https://github.com/user/repo|Copy a repository
+git status|Show changed files
+git add . && git commit -m "msg"|Save changes
+git push|Upload commits
+python -m http.server 8000|Share a folder over HTTP
+rsync -av src/ backup/|Copy only what changed
+ssh-keygen -t ed25519|Create an SSH key
+# SA4C|Tools: android
+apkinfo --help|Inspect APK files: manifest, permissions, components, native libs, signatures.
+dexinfo --help|Inspect DEX files (or all classes*.dex in an APK): header, classes, methods, strings.
+sa-apk-info app.apk|Show package, version, permissions and more of an APK.
+sa-apk-verify app.apk|Signature is verified only with apksigner.
+sa-awake -- python build.py|sa-awake [--keep] -- COMMAND...
+sa-dex-count app.apk|Counts references listed in each DEX header.
+sa-gradle-doctor .|Exit 1 when there are errors or warnings.
+sa-logcat -p W|Filter logcat by priority, tag, process or text.
+sa-phantom discover -s tests -v|Read-only. It cannot prove why a process died.
+sa-res-check app/|Lists candidates only. Check each before deleting.
+# SA4C|Tools: data-database
+csv-column-profile --help|Profile a CSV file without changing it.
+csv-data-profiler ./customers.csv|Profile a CSV file without changing its contents.
+csv-encoding-detector data.csv|Estimate common text encodings for CSV files using BOM and strict decoding.
+csv-foreign-key-validator --help|Check CSV child foreign keys against a parent CSV.
+csv-null-pattern-reporter --help|Summarize missing-value patterns in CSV columns.
+csv-schema-drift before.csv after.csv|Detect CSV schema drift between snapshots.
+dataset-drift-monitor reference.csv latest.csv --threshold 0.15|Compare two CSV snapshots for simple distribution drift.
+db-migration-planner before.json after.json|Compare two normalized JSON table definitions and produce a human-reviewable migration plan for added/removed tables and columns.
+feature-importance-report scores.json|Summarize supplied model feature-importance scores with normalized shares and a deterministic ranked report; it does not train models.
+ini-config-auditor --help|Audit INI syntax and duplicate options.
+json-schema-required-field-checker --help|Validate required fields and basic JSON types.
+json-schema-sample-checker discover -s tests -v|Validate JSON samples against a practical subset of JSON Schema keywords.
+json-schema-validator data.json schema.json|Validate JSON data against a practical JSON Schema subset (types, required properties, properties, items, enum, and numeric/string bounds).
+jsonl-dataset-validator records.jsonl --required id|Validate line-delimited JSON files, report malformed line numbers, and optionally enforce required keys.
+jsonl-integrity-checker events.jsonl --sha256|Check JSONL syntax, object records and file digest.
+jsonl-record-selector discover -s tests -v|Select JSONL objects by exact top-level field equality.
+jsonl-schema-profiler discover -s tests -v|Profile field presence and observed value types in JSONL objects.
+ml-dataset-auditor ./training.csv --target label|Audit a tabular ML dataset before model training.
+postgres-dsn-linter --help|Lint PostgreSQL DSNs; credentials are never echoed.
+postgres-explain-json-report --help|Summarize a PostgreSQL EXPLAIN (FORMAT JSON) document.
+postgres-explain-summarizer explain.json|Summarize an existing PostgreSQL EXPLAIN JSON plan.
+postgres-index-inventory --help|Inventory CREATE INDEX statements using a conservative SQL pattern matcher.
+postgres-pool-estimator --help|Estimate connection pool capacity; not a substitute for load testing.
+postgres-query-readonly-checker --help|Conservative SQL text preflight; does not connect to a database.
+postgres-role-grant-report discover -s tests -v|Extract role and GRANT statements from SQL text; no database connection.
+postgres-schema-drift-report discover -s tests -v|Compare SQL schema snapshots at normalized statement level.
+redis-config-linter --help|Lint Redis config exposure defaults.
+sa-csv data.csv --names|Work with UTF-8 CSV files that have a header row.
+sa-csv2db data.csv data.db -t sales|All values are stored as text; an existing database is never touched.
+sa-db-backup backup app.db app-backup.db|Back up or verify a SQLite database.
+sa-recode old.txt -f utf-16 -o new.txt|Fails instead of replacing characters.
+sa-sqlite app.db tables|Read a SQLite database. The database is opened read-only.
+sa-tabulate data.txt|Align text into a table. Default input columns are split by spaces.
+sa-toml check pyproject.toml|Check TOML, convert to or from JSON, read one value.
+sa-units size 1GiB MB|Examples: size 1GiB MB / time 5400 / time 1h30m / base 0xff
+sa-xml check data.xml|Check, format and query XML files. Files are never modified; output goes to the screen.
+sa-yaml check compose.yml ci.yml|Check, format and convert UTF-8 YAML. FILE '-' is standard input.
+sql-migration-checksum discover -s tests -v|Build or verify SQL migration SHA-256 manifests.
+sql-migration-order-checker ./migrations|Audit SQL migration version filenames; never runs SQL.
+sql-query-formatter "select id,name from users where active=1"|Conservative SQL whitespace and keyword formatter.
+sqlite-foreign-key-auditor --help|Read-only SQLite foreign-key schema audit.
+sqlite-integrity-inspector discover -s tests -v|Run SQLite integrity and foreign-key checks using a read-only connection.
+sqlite-query-plan-checker database.sqlite --query "SELECT * FROM items"|Run EXPLAIN QUERY PLAN for a supplied read-only SQLite query.
+toml-config-diff discover -s tests -v|Compare TOML configuration keys and values.
+toml-duplicate-key-preflight --help|Validate TOML syntax and duplicate keys.
+yaml-anchor-reference-checker discover -s tests -v|Check YAML anchor and alias names with a conservative text scan.
+yaml-duplicate-key-auditor discover -s tests -v|Find repeated YAML mapping keys (conservative text scan).
+yaml-structure-checker discover -s tests -v|Validate indentation and basic structural indicators in YAML-like configuration files.
+# SA4C|Tools: developer
+codebase-metrics ./src --json|Read-only source-tree metrics.
+junit-flaky-test-detector --help|Compare JUnit XML reports for inconsistent outcomes.
+junit-report-summarizer --help|Summarize JUnit XML test reports.
+junit-test-suite-trend --help|Compare two JUnit XML reports by suite name.
+maven-pom-dependency-auditor --help|Audit direct dependencies in a Maven pom.xml file.
+npm-lockfile-inspector discover -s tests -v|Inspect package-lock.json without installing dependencies.
+npm-lockfile-metadata-auditor --help|Audit package-lock.json structure.
+npm-package-json-auditor discover -s tests -v|Audit package.json metadata and dependency sections.
+npm-script-inventory discover -s tests -v|Inventory package.json scripts and flag command patterns for manual review.
+pyproject-metadata-checker discover -s tests -v|Validate essential project metadata and common packaging fields in pyproject.toml.
+python-ast-complexity-report discover -s tests -v|Estimate Python function complexity using AST branch-point counts.
+python-asyncio-task-inspector --help|Inspect Python source for asyncio task lifecycle API usage.
+python-deprecation-scanner --help|Find selected deprecated Python APIs with AST parsing.
+python-import-boundary-checker discover -s tests -v|Check Python imports against an allow-list of top-level modules.
+python-import-graph discover -s tests -v|Create a static Python import graph; no modules are executed.
+python-public-api-inventory discover -s tests -v|List top-level public classes and functions in a Python source file.
+python-requirements-lock-diff --help|Compare pinned requirements files; ignores unpinned and option lines.
+python-type-annotation-auditor --help|Statically report missing Python annotations.
+python-venv-inspector .venv|Inspect a Python venv without activating or changing it.
+python-wheel-metadata-inspector package.whl|Inspect wheel archive metadata without installing or executing package code.
+python-wheel-tag-inspector --help|Parse wheel filename tags without installing it.
+requirements-auditor requirements.txt|Audit Python requirements declarations.
+sa-eol *.sh|Check line endings; change files only with --apply.
+sa-ff discover -s tests -v|ls / sa-ff (the choice is printed)
+sa-loc .|Count files, code, comment and blank lines.
+sa-new python myapp|Create a new project from a template.
+sa-profile-diff old/package-lock.json package-lock.json|Exit 0 same, 1 different.
+sa-pycheck app.py src/|Check Python files without running them.
+sa-pyreq .|Guess requirements from imports (check the result).
+sa-shlint install.sh scripts/|Check sh/bash scripts without running them.
+sa-sub old_name new_name src/|Replace text in files. Without --apply only a preview is shown.
+sa-testrun -n|Run a project's tests. This runs the project's own code.
+sa-todo src/|Find TODO, FIXME, XXX and HACK comments.
+sa-venv create web|Python virtual environments kept in $SA_VENVS or ~/.sa-venvs.
+semver-compatibility-checker discover -s tests -v|Compare SemVer values or test a simple constraint.
+semver-range-explainer --help|Explain common semver range syntax; does not resolve ranges.
+shell-script-policy-checker discover -s tests -v|Static policy checks for shell scripts; findings require human review.
+# SA4C|Tools: devops-cloud
+ansible-inventory-validator --help|Validate JSON-form Ansible inventory structure.
+cloud-cost-estimator usage.json|Estimate monthly infrastructure cost from user-supplied unit prices and usage quantities using transparent arithmetic; no cloud account access.
+cloud-init-config-auditor discover -s tests -v|Static cloud-init security configuration review.
+compose-port-conflict-checker compose.yaml|Find duplicate published host ports in Docker Compose YAML text.
+compose-profile-auditor --help|Inventory Compose service profiles (heuristic, not a YAML parser).
+containerfile-auditor ./Dockerfile|Read-only static security checks for Dockerfiles and Containerfiles.
+docker-compose-env-auditor discover -s tests -v|Find Compose variable references absent from a supplied environment allowlist.
+docker-compose-service-map --help|Summarize basic Compose service dependencies and port mappings.
+docker-context-auditor .|Audit Docker build context exposure using .dockerignore patterns.
+dockerfile-policy-checker discover -s tests -v|Audit Dockerfile hygiene (static checks only).
+github-actions-permission-auditor workflow.yml|Audit GitHub Actions workflow permissions and flag broad write access.
+github-release-asset-inventory release/|Create a deterministic inventory of files and SHA-256 hashes in a release directory.
+k8s-secret-reference-auditor --help|List Secret object references from Kubernetes YAML text; never reads Secret data.
+kubernetes-image-policy-auditor discover -s tests -v|Find Kubernetes image references and flag latest or unpinned tags.
+kubernetes-label-policy-checker discover -s tests -v|Conservative required-label check for Kubernetes YAML text.
+kubernetes-manifest-auditor ./deployment.json|Static checks for JSON Kubernetes workload manifests (YAML parsing is intentionally out of scope).
+kubernetes-resource-auditor --help|Audit Kubernetes workload resource requests and limits.
+kubernetes-resource-limit-auditor --help|Check Kubernetes YAML resource requests/limits.
+nginx-config-auditor nginx.conf|Read-only NGINX configuration checks.
+nginx-upstream-config-auditor --help|Audit Nginx upstream blocks for empty or duplicate server entries.
+oci-image-reference-linter --help|Lint OCI image references.
+oci-layer-size-analyzer --help|Analyze layer descriptor sizes in an OCI image manifest JSON file.
+oci-layout-inspector --help|Inspect local OCI image layout files.
+release-note-assembler discover -s tests -v|Assemble Markdown release notes from a categorized JSON change log.
+release-notes-fragment-builder --help|Build Markdown release notes from JSON fragments.
+release-version-consistency-checker discover -s tests -v|Compare simple version declarations in common project metadata files.
+sa-ci-check build.yml|Text checks; a full YAML check needs python-yaml.
+terraform-plan-summarizer --help|Summarize terraform show -json output; does not apply plans.
+terraform-policy-auditor plan.json|Review JSON Terraform plan output for public ingress, unencrypted storage, and deletion actions using conservative static policy rules.
+terraform-variable-auditor discover -s tests -v|Compare Terraform variable declarations and tfvars assignments.
+# SA4C|Tools: docs-productivity
+markdown-frontmatter-validator --help|Check Markdown front matter delimiters and top-level keys.
+markdown-link-auditor README.md|Extract Markdown links and flag malformed or duplicate destinations; it performs no network requests.
+markdown-reference-auditor README.md --json|Audit Markdown reference-style link definitions and uses.
+markdown-table-validator --help|Check Markdown pipe tables.
+sa-bn-text --check file.txt|Bn text tool
+sa-cheats git|Without arguments, list topics.
+sa-docgen tool.py|Scripts are read, never run.
+sa-help search csv|List, search and explain the SA4C tools. Works offline.
+sa-mdview README.md|Render Markdown as plain readable text.
+sa-snippet add ports 'ss -tln'|Do not store passwords here: it is plain text.
+sa-task list|Run named tasks from sa-tasks.toml in the current folder.
+# SA4C|Tools: files-archive
+archive-member-auditor --help|Audit ZIP archive member paths without extracting files.
+archive-member-path-auditor --help|Read ZIP central directory only; never extracts archive members.
+backup-manifest-verifier ./backup ./backup.sha256|Verify SHA-256 manifest entries against a backup directory.
+disk-usage-inventory discover -s tests -v|Build a read-only file-size inventory for a directory.
+file-dedup-inventory --help|Find identical file contents; no files are deleted or changed.
+release-artifact-checksum discover -s tests -v|Create a SHA-256 inventory of release artifacts.
+sa-bigold ~ -s 100 -d 180|Age is measured from the last change, not last use.
+sa-checksum-watch init base.json ~/.ssh|Keep the baseline somewhere safe.
+sa-dirdiff folderA folderB|Compare folder A with folder B. Nothing is changed.
+sa-du ~/storage/downloads -n 30|Show the largest items in a directory. Nothing is changed.
+sa-dupes ~/storage/downloads -m 1048576|Find duplicate files. Nothing is ever changed or deleted.
+sa-organize ~/Download|Preview unless --apply. Hidden files and subfolders stay.
+sa-pack myproject myproject.zip|Make a reproducible archive of a directory. Reads SOURCE/.saignore.
+sa-quota ~/logs=200M ~/backup=2G|FOLDER=LIMIT pairs. Exit 1 if any is over. Nothing is blocked or deleted.
+sa-rename ~/photos --spaces --lower|Rename many files. Without --apply it only shows what would happen.
+sa-restore-check /sdcard/backups/project|Check that a sa-snapdir backup is intact and restorable.
+sa-snapdir backup ~/project /sdcard/backups/project|Incremental backups of a folder into a backup folder.
+sa-split split big.iso -s 500 -d parts|Nothing is ever overwritten.
+sa-sync ~/project /sdcard/mirror|Make DST match SRC. Without --apply it only shows the plan.
+sa-trash put old.txt myfolder|Delete in a way you can undo.
+sa-unpack list project.zip|Safely list, check and extract zip, tar, tar.gz, tar.bz2 and tar.xz.
+sha256-manifest-tool discover -s tests -v|Create or verify a SHA-256 file manifest.
+# SA4C|Tools: git
+git-branch-policy-checker discover -s tests -v|Read-only local Git branch naming policy checker.
+git-branch-protection-auditor --help|Audit an exported branch-protection JSON document.
+git-change-risk change.diff|Summarize a Git unified diff export.
+git-commit-message-linter --help|Lint a commit message using Conventional Commits conventions.
+git-large-file-finder discover -s tests -v|Find large files in a supplied local file list.
+git-lfs-pointer-auditor --help|Read-only Git LFS pointer auditor.
+git-note-ref-auditor --help|List Git notes refs; read-only.
+git-submodule-auditor --help|Audit static Git submodule metadata.
+git-tag-auditor discover -s tests -v|Inventory local Git tags and their target metadata.
+git-worktree-inventory discover -s tests -v|Inventory Git worktrees.
+gitignore-auditor .gitignore|Audit .gitignore rules without changing files.
+sa-changelog --since v1.0 --title 1.1.0|Since the last tag unless --since is given.
+sa-git-backup backup myrepo myrepo.bundle|Uncommitted and untracked files are NOT included.
+sa-git-big -n 20|Read-only. History is never rewritten.
+sa-git-clean --base main --apply|Local branches only; nothing is deleted without --apply.
+sa-git-doctor ~/projects/app --json|Check a git repository for common problems.
+# SA4C|Tools: logs-monitoring
+http-access-log-summarizer discover -s tests -v|Summarize common/combined-style HTTP access logs.
+incident-timeline-builder events.json|Normalize timestamped incident notes into a sorted timeline and flag invalid timestamps for analyst review.
+linux-journal-analyzer journal-export.txt|Summarize exported text journal logs by severity and service label, and extract matching time-window lines without modifying logs.
+log-timestamp-auditor discover -s tests -v|Summarize timestamp styles in logs.
+nginx-access-log-analyzer access.log --top 5|Analyze Nginx access logs (common/combined request format).
+otel-metric-validator --help|Validate a JSON metric inventory.
+otel-trace-summarizer discover -s tests -v|Summarize a local OpenTelemetry JSON trace export.
+prometheus-rule-auditor discover -s tests -v|Conservative Prometheus alert rule text audit.
+sa-crashsum crash.log|Summarise logcat or Python logs.
+sa-logrotate -s 512 app.log|Rotate logs that reached a size.
+sa-logscan app.log|Group repeated errors in logs (plain or .gz). '-' is standard input.
+sa-logtail app.log error.log|Like tail -F for several files.
+structured-log-schema-validator --help|Validate JSON Lines structured logs.
+# SA4C|Tools: package-env
+dotenv-template-checker discover -s tests -v|Compare dotenv keys; values are never displayed.
+env-example-sync-checker --help|Compare environment variable names only; values are never displayed.
+env-var-usage-auditor discover -s tests -v|Compare environment variable references in source files with a declared environment template.
+sa-deb-lint package.deb|Check .deb files and Termux-style build.sh recipes. Nothing is run or installed.
+sa-deb-make myfiles --name hello --ver 1.0.0|The folder's contents are installed under the SA4C prefix.
+sa-dotfiles add ~/.bashrc|Store: ~/.sa4c/dotfiles (or $SA_DOTFILES).
+sa-envfile check .env|Check .env files. Values are never printed.
+sa-path-doctor python|Check PATH, or show every match for a command.
+sa-pkg-size python git|Sizes are dpkg estimates.
+sa-pkg-why libssl3|Explain why a package is installed.
+# SA4C|Tools: recon-network
+dns-zonefile-linter --help|Basic DNS zone file structure linter.
+ipgrep --help|Extract IPv4/IPv6 addresses (ports, CIDR) from binaries, text, dirs and APKs; classify them.
+sa-dns example.com|Look up DNS records. Default resolver: 1.1.1.1.
+sa-ipcalc 192.168.1.10/24|Subnet details, containment and splitting.
+sa-netcheck github.com|Check route, internet, DNS, server and TLS in order.
+sa-ports --probe 8000-8100|Show listening ports on this device.
+sa-tls example.com|Verify a certificate and show days left.
+tls-certificate-inspector discover -s tests -v|Inspect a local PEM X.509 certificate; no network requests are made.
+url-list-normalizer discover -s tests -v|Normalize and deduplicate URL lists while preserving safe, readable output.
+urlgrep --help|Extract URLs, emails, domains and Android/Unix paths from files, dirs and APKs.
+# SA4C|Tools: reverse-binary
+b64tool --help|Base-N encoder/decoder plus a finder for Base64 blobs hidden in files.
+bin2c --help|Convert binary files into source code arrays (10 languages), optionally compressed or Base64.
+bindiff --help|Compare two binary files byte by byte. Exit code 0 = identical, 1 = different.
+binpatch --help|Patch binaries safely: byte patches, fills, search & replace, backup/undo.
+bitview --help|Bit-level viewer: bit maps, number breakdowns, bit-fields, integer views, unaligned search.
+bytefreq --help|Bytefreq tool
+carve --help|Find and extract embedded files by signature + structure (binwalk-lite).
+elfinfo --help|Inspect ELF binaries: header, segments, sections, libs, hardening.
+fileid --help|Identify file types by magic bytes, flag extension mismatches.
+hashall --help|Hash files with many algorithms; verify or compare them.
+hexedit --help|Scriptable binary editor: apply a list of edit commands, preview, back up, undo.
+hexview --help|Hex dump of a file or stdin, with search.
+machoinfo --help|Inspect Mach-O / universal binaries: header, segments, libs, checks.
+peinfo --help|Inspect PE files: header, sections, imports, exports, mitigations.
+secdump --help|List/dump ELF sections and segments; dump by name, regex, vaddr or file offset.
+strx --help|Extract printable strings from binary files.
+symlist --help|List ELF symbols: imports, exports, static; JNI-aware; works without section headers.
+xorscan --help|Find hidden XOR/ADD/SUB/ROL/ROR-encoded strings and payloads; decode with a key.
+# SA4C|Tools: security-audit
+cryptoconst --help|Find known cryptographic constants in binaries (spot AES/SHA/MD5/ChaCha/CRC/curves).
+data-privacy-scanner discover -s tests -v|Detect likely sensitive patterns in CSV without displaying values.
+entropy --help|Shannon entropy (0-8 bits/byte) of a file, with per-block map.
+env-file-auditor .env --check-mode|Audit dotenv syntax without revealing values.
+log-redactor app.log --output app.redacted.log|Redact common secrets from text logs.
+packerdet --help|Detect packed/protected binaries and Android APK protectors (heuristic indicators).
+pem-bundle-inspector --help|Inspect PEM block boundaries and encoding; never prints key material.
+python-dependency-license-report environment|Summarize installed Python distribution license metadata without importing packages.
+python-license-metadata-auditor discover -s tests -v|Inspect project.license and license classifiers in pyproject.toml.
+sa-encrypt enc notes.txt|A lost password cannot be recovered. The original is kept.
+sa-git-secrets --all|Scan staged changes for keys and passwords.
+sa-passgen -l 16 -c 5 --clear|Passwords are printed, never stored.
+sa-secret-scan ~/projects/app|Look for keys and passwords left in a folder. Read-only.
+sarif-finding-deduplicator --help|Deduplicate results in a local SARIF JSON report.
+sbom-format-normalizer sbom.json|Normalize a CycloneDX-like or SPDX-like JSON component list to a stable common JSON shape.
+sbom-license-auditor ./bom.json|Read-only license and duplicate-component checks for JSON SBOMs.
+source-license-header-checker discover -s tests -v|Check source files for a required license marker.
+# SA4C|Tools: system-process
+cron-schedule-auditor "*/5 * * * *"|Audit five-field cron schedules; does not execute commands.
+sa-bench 'python -c pass'|Time one or more commands. Quote each command. No shell is used.
+sa-cron add '*/15 * * * *' 'sa-netcheck'|Schedules use 5 cron fields, e.g. '*/15 * * * *'.
+sa-jobs start web -- python -m http.server|Background jobs with logs.
+sa-limit -t 10 -- python job.py|Run a command with limits. Exit 124 means timed out.
+sa-mon -c 5|Sample system or one process. CPU for a process is percent of one core.
+sa-onchange src -- python build.py|sa-onchange [options] PATH... -- COMMAND...
+sa-ps python|List processes you are allowed to see. Never stops any process.
+sa-sysinfo ~ /sdcard|Show hardware and resource information.
+sa-uptime https://example.com 127.0.0.1:8000|Exit 1 if any check of the last round fails.
+sa-watch -n 5 -- ls -l|Repeat a command; print output only when it changes. Use -- before the command.
+systemd-timer-inspector service.timer|Inspect systemd timer unit text for schedule and matching service references.
+systemd-unit-auditor my-service.service|Static hardening review of a systemd unit file.
+# SA4C|Tools: web-api
+api-contract-diff ./openapi-v1.json ./openapi-v2.json|Compare two JSON OpenAPI path maps for breaking removals.
+api-latency-analyzer requests.csv --duration duration_ms --status status|Analyze API request latency from CSV.
+csp-policy-analyzer --help|Analyze a CSP header value.
+graphql-cost-analyzer --help|Estimate GraphQL query complexity (heuristic).
+graphql-operation-inventory --help|Inventory named GraphQL operations in a local .graphql file.
+graphql-schema-inspector schema.graphql|Inspect GraphQL SDL text for duplicate type/field declarations and missing Query root declarations using a conservative lexer.
+har-performance-analyzer discover -s tests -v|Analyze a local HTTP Archive (HAR) JSON file.
+http-cache-header-auditor headers.json|Review HTTP response headers for cache-control consistency and common sensitive-content risks.
+http-cookie-policy-auditor --help|Audit Set-Cookie header values supplied as text or one per file line.
+http-date-header-checker --help|Check an HTTP-date header value.
+http-link-status-cache discover -s tests -v|Validate URL syntax from a list; does not make network requests.
+http-method-matrix --help|Summarize declared HTTP methods by route.
+http-security-header-checker response-headers.txt|Check supplied HTTP response headers; no requests are sent.
+http-security-header-checker-1659 --help|Check a saved HTTP header text dump; no network requests.
+json-api-response-diff old.json new.json --mask email,token|Compare JSON API response shapes.
+openapi-operation-coverage --help|Compare OpenAPI JSON with route inventory JSON.
+openapi-spec-validator ./openapi.json|Structural validator for JSON-encoded OpenAPI documents.
+sa-api https://api.example.com/users -i|Test APIs you own or are allowed to test.
+sa-fetch https://example.com/file.zip|Download a file; resume if interrupted.
+sa-html-lint index.html|Exit 0 clean, 1 problems, 2 cannot read.
+sa-httpstat https://example.com|Timing of one request. Redirects are not followed.
+sa-jwt discover -s tests -v|Signature is NOT verified. Prefer standard input: it stays out of shell history.
+sa-linkcheck public/|A local folder, or a URL of your own site (same origin only).
+sa-livereload site/|Serve a folder on 127.0.0.1 with auto reload.
+sa-minify style.css -o style.min.css|JavaScript is left as it is.
+sa-mock api.json|Serve fixed JSON replies on 127.0.0.1. Nothing is stored.
+sa-openapi openapi.json|Basic checks, not full schema validation.
+sa-serve mysite -p 9000|Serve a folder for testing. Ctrl+C stops it.
+sa-webhook -p 9000 -o hooks.jsonl|Listens on 127.0.0.1 only.
+webhook-signature-verifier payload.bin --secret "$WEBHOOK_SECRET" --signature "sha256=<hex-digest>"|Verify an HMAC-SHA256 webhook signature locally.
+# Linux/Kali|Everyday examples
+date +%D|Date as month/day/year
+date +%T|Time as hours:minutes:seconds
+date +%H:%M|Hour and minute only
+ls -lt|Newest files first
+cd ~/opened|Go to a folder
+mkdir -p work/test|Create nested folders
+touch file{1..10}|Create file1 to file10 (bash)
+cp -r work backup|Copy a folder
+mv old.txt new.txt|Rename or move
+rm -i old.txt|Ask before deleting
+find . -name "*.html"|Find files by name
+cat file.txt|Show a whole file
+less file.txt|Read page by page, q quits
+head -n 20 file.txt|First 20 lines
+grep -rn "TODO" .|Search text in all files
+wc -l file.txt|Count lines
+sort names.txt ¦ uniq -c|Count repeated lines
+sed 's/old/new/g' a.txt|Show text with a replacement
+awk '{print $1}' a.txt|First word of each line
+chmod +x run.sh|Make a script executable
+chmod 600 key.txt|Only the owner can read and write
+id|Current user and groups
+sleep 60 &|Run in the background
+du -sh *|Size of each item
+man ls|Command manual (if man is installed)
+ip a|Network addresses
+wget https://example.com/f.zip|Download a file
+ssh user@host|Log in to a remote computer
+scp a.txt user@host:~/|Send a file over SSH
+tar -czf work.tar.gz work|Compress a folder
+tar -xzf work.tar.gz|Extract a tar.gz
+unzip app.zip|Extract a zip

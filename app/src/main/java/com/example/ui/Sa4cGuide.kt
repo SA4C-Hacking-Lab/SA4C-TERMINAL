@@ -57,8 +57,8 @@ fun Sa4cToolsDialog(onClose: () -> Unit, onRun: (String) -> Unit) {
   var query by remember { mutableStateOf("") }
   FullDialog("SA4C Tools (${tools.size})", onClose) {
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search") }, singleLine = true)
-    TextButton(onClick = { onRun("sa update") }) { Text("⟳ তালিকা আপডেট (sa update)") }
-    if (tools.isEmpty()) Text("তালিকা খালি। আগে sa update চালিয়ে আবার এই পাতা খুলুন।", color = Color.White)
+    TextButton(onClick = { onRun("sa update") }) { Text("⟳ Update list (sa update)") }
+    if (tools.isEmpty()) Text("The list is empty. Run sa update, then open this page again.", color = Color.White)
     LazyColumn {
       tools.filter { it.cmd.contains(query, true) || it.sector.contains(query, true) }.groupBy { it.sector }.toSortedMap().forEach { (sector, list) ->
         item { Text("$sector (${list.size})", color = Color(0xFFFDE047), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
@@ -66,7 +66,7 @@ fun Sa4cToolsDialog(onClose: () -> Unit, onRun: (String) -> Unit) {
           val installed = File(filesDir, "usr/bin/${t.cmd}").exists()
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(t.cmd, color = Color.White, fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f).padding(top = 14.dp))
-            TextButton(onClick = { onRun(if (installed) "${t.cmd} --help" else "sa install ${t.pkg}") }) { Text(if (installed) "ব্যবহার" else "Install") }
+            TextButton(onClick = { onRun(if (installed) "${t.cmd} --help" else "sa install ${t.pkg}") }) { Text(if (installed) "Help" else "Install") }
           }
         }
       }
@@ -81,21 +81,23 @@ fun CommandGuideDialog(onClose: () -> Unit) {
   val clipboard = LocalClipboardManager.current
   val lines = remember { context.assets.open("commands.txt").bufferedReader().readLines().filter { it.isNotBlank() } }
   var tab by remember { mutableStateOf("SA4C") }
-  val shown = remember(tab) {
+  var query by remember { mutableStateOf("") }
+  val shown = remember(tab, query) {
     var current = ""
     lines.mapNotNull { l ->
       if (l.startsWith("# ")) { current = l.substring(2).substringBefore('|'); if (current == tab) l else null }
-      else if (current == tab) l else null
+      else if (current == tab && l.contains(query, true)) l else null
     }
   }
   FullDialog("Command Guide", onClose) {
     Row { listOf("SA4C", "Linux/Kali").forEach { name -> FilterChip(tab == name, { tab = name }, { Text(name) }, Modifier.padding(end = 8.dp)) } }
+    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search commands") }, singleLine = true)
     LazyColumn {
       items(shown) { l ->
         if (l.startsWith("# ")) Text(l.substringAfter('|'), color = Color(0xFFFDE047), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
         else Column(Modifier.fillMaxWidth().clickable {
           clipboard.setText(AnnotatedString(l.substringBefore('|').replace('¦', '|')))
-          Toast.makeText(context, "কপি হয়েছে", Toast.LENGTH_SHORT).show()
+          Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
         }.padding(vertical = 6.dp)) {
           Text(l.substringBefore('|').replace('¦', '|'), color = Color(0xFF67E8F9), fontFamily = FontFamily.Monospace)
           Text(l.substringAfter('|'), color = Color.White, fontSize = 13.sp)
