@@ -518,13 +518,25 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       }
   }
 
+  /** The distribution being removed right now, for the UI. */
+  var removingDistro by mutableStateOf<Distro?>(null)
+    private set
+
   /** Removes only the selected app-managed Linux rootfs; shared home data is preserved. */
   fun removeLinux(distro: Distro) {
-    if (installJob?.isActive == true) return
+    if (installJob?.isActive == true || removingDistro != null) return
+    removingDistro = distro
     viewModelScope.launch(Dispatchers.IO) {
-      val removed = installer.rootfsDir(distro).deleteRecursively()
+      val root = installer.rootfsDir(distro)
+      // Not File.deleteRecursively(): it walks through symbolic links and could delete files that a
+      // link inside the distribution points to. rm removes the link itself.
+      runCatching {
+        ProcessBuilder("/system/bin/find", root.path, "-type", "d", "-exec", "chmod", "u+rwx", "{}", "+").start().waitFor()
+        ProcessBuilder("/system/bin/rm", "-rf", root.path).start().waitFor()
+      }.onFailure { Log.w(TAG, "Could not remove ${distro.id}", it) }
       withContext(Dispatchers.Main) {
-        if (removed || !installer.rootfsDir(distro).exists()) installedDistros.remove(distro)
+        if (!root.exists()) installedDistros.remove(distro) else notice = "${distro.title} could not be removed completely."
+        removingDistro = null
       }
     }
   }

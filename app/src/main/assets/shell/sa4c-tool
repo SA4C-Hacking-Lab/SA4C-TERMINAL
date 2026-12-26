@@ -14,12 +14,64 @@ if [ "$name" = nmap ]; then
   exit 0
 fi
 
+# These run natively: no Linux distribution is needed.
+np="$files/usr"
+PATH="$np/bin:$PATH"; export PATH
+tools="$HOME/tools"
+
+need() { # need <command> <native package>
+  [ -x "$np/bin/$1" ] || { "$np/bin/apt" update && "$np/bin/apt" install -y "$2"; } || exit 1
+}
+fetch() { # fetch <folder> <git url>: download an official repository once
+  need git git
+  [ -d "$tools/$1/.git" ] || { rm -rf "$tools/$1"; mkdir -p "$tools"; git clone --depth 1 "$2" "$tools/$1"; } || exit 1
+}
+launcher() { # launcher <name> <interpreter> <script>
+  printf '#!%s/bin/sh\nexec %s/bin/%s "%s" "$@"\n' "$np" "$np" "$2" "$3" > "$np/bin/$1"
+  chmod 755 "$np/bin/$1"
+}
+gobuild() { # gobuild <command> <module@version>
+  [ -x "$np/bin/$1" ] && return 0
+  need go golang
+  echo "Building $1 from source. This takes several minutes the first time..."
+  GOBIN="$np/bin" "$np/bin/go" install "$2" || exit 1
+}
+
+case "$name" in
+  sqlmap)
+    need python python
+    fetch sqlmap https://github.com/sqlmapproject/sqlmap.git
+    launcher sqlmap python "$tools/sqlmap/sqlmap.py"
+    echo "Ready. Example: sqlmap -u 'https://your-site.example/page?id=1' --batch"
+    exit 0 ;;
+  nikto)
+    need perl perl
+    fetch nikto https://github.com/sullo/nikto.git
+    launcher nikto perl "$tools/nikto/program/nikto.pl"
+    # Perl modules that nikto needs and the perl package lacks (first time only).
+    for module in XML::Writer Net::SSLeay; do
+      perl -M"$module" -e1 2>/dev/null && continue
+      echo "Installing Perl module $module..."
+      ( need clang clang && need make make && need openssl openssl-tool &&
+          PERL_MM_USE_DEFAULT=1 cpan -T -i "$module" ) >>"$HOME/nikto-modules.log" 2>&1
+      perl -M"$module" -e1 2>/dev/null ||
+        echo "$module could not be installed (see ~/nikto-modules.log); nikto may not work fully."
+    done
+    echo "Ready. Example: nikto -h https://your-site.example"
+    exit 0 ;;
+  ffuf)
+    gobuild ffuf github.com/ffuf/ffuf/v2@v2.1.0
+    echo "Ready. Example: ffuf -u https://your-site.example/FUZZ -w words.txt"
+    exit 0 ;;
+  amass)
+    gobuild amass github.com/owasp-amass/amass/v4/cmd/amass@v4.2.0
+    echo "Ready. Example: amass enum -passive -d your-domain.example"
+    exit 0 ;;
+esac
+
+# The window and root tools are only available inside Kali (optional).
 note=""
 case "$name" in
-  nikto) pkg=nikto; cmd=nikto; example="nikto -h https://your-site.example" ;;
-  sqlmap) pkg=sqlmap; cmd=sqlmap; example="sqlmap -u 'https://your-site.example/page?id=1' --batch" ;;
-  ffuf) pkg=ffuf; cmd=ffuf; example="ffuf -u https://your-site.example/FUZZ -w words.txt" ;;
-  amass) pkg=amass; cmd=amass; example="amass enum -passive -d your-domain.example" ;;
   wireshark) pkg=wireshark; cmd=tshark; example="tshark -r capture.pcap"
     note="Live capture needs root. The window version runs from the Desktop page." ;;
   burpsuite) pkg=burpsuite; cmd=burpsuite; example="burpsuite"

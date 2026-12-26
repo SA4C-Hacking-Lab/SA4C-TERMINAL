@@ -48,6 +48,7 @@ class Sa4cSessionService : Service() {
   }
 
   private var wakeLock: PowerManager.WakeLock? = null
+  private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -90,17 +91,27 @@ class Sa4cSessionService : Service() {
     return START_STICKY
   }
 
+  @Suppress("DEPRECATION")
   private fun acquireWakeLock() {
+    if (wifiLock?.isHeld != true) {
+      val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+      wifiLock = wifi.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SA4C::Wifi").apply {
+        setReferenceCounted(false)
+        acquire()
+      }
+    }
     if (wakeLock?.isHeld == true) return
     val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
     wakeLock =
       pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SA4C-TERMINAL::SessionWakeLock").apply {
         setReferenceCounted(false)
-        acquire(6 * 60 * 60 * 1000L)
+        acquire() // held until the sessions end or the user turns it off
       }
   }
 
   private fun releaseWakeLock() {
+    if (wifiLock?.isHeld == true) wifiLock?.release()
+    wifiLock = null
     try {
       if (wakeLock?.isHeld == true) wakeLock?.release()
     } catch (_: Exception) {

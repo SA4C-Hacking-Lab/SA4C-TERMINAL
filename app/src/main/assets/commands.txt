@@ -1,0 +1,66 @@
+# SA4C|প্যাকেজ
+sa update|প্যাকেজ তালিকা আপডেট
+sa upgrade|ইনস্টল করা প্যাকেজ আপগ্রেড
+sa search json|প্যাকেজ খোঁজা
+sa info sa4c-editor|প্যাকেজের তথ্য
+sa install sa4c-suite|সব SA4C টুল ইনস্টল
+sa install sa4c-editor|sae এডিটর ইনস্টল
+sa list-installed|ইনস্টল করা তালিকা
+sa clean|ডাউনলোড ক্যাশ মোছা
+# SA4C|সাহায্য ও এডিটর
+sa4c-help|SA4C কমান্ডের সাহায্য
+sa-help list|সব SA4C টুলের তালিকা
+sae notes.txt|ফাইল এডিট করা
+sa4c-html index.html|HTML ফাইল প্রিভিউ
+# Linux/Kali|তারিখ ও সময়
+date|আজকের তারিখ ও সময়
+date +%D|তারিখ, মাস/দিন/বছর
+date +%T|সময়, ঘণ্টা:মিনিট:সেকেন্ড
+date +%H:%M|শুধু ঘণ্টা ও মিনিট
+# Linux/Kali|ফাইল ও ফোল্ডার
+pwd|এখন কোন ফোল্ডারে আছেন
+ls -la|লুকানো ফাইলসহ বিস্তারিত তালিকা
+ls -lt|নতুন পরিবর্তিত ফাইল আগে
+cd ~/opened|ফোল্ডারে যাওয়া
+mkdir -p work/test|ভেতরের ফোল্ডারসহ তৈরি
+touch file{1..10}|file1 থেকে file10 তৈরি (bash)
+cp -r work backup|ফোল্ডার কপি
+mv old.txt new.txt|নাম বদল বা সরানো
+rm -i old.txt|জিজ্ঞেস করে মোছা
+find . -name "*.html"|নাম দিয়ে ফাইল খোঁজা
+# Linux/Kali|লেখা পড়া ও খোঁজা
+cat file.txt|পুরো ফাইল দেখা
+less file.txt|পাতা করে পড়া, q দিয়ে বের হওয়া
+head -n 20 file.txt|প্রথম ২০ লাইন
+tail -f app.log|নতুন লাইন আসতে থাকলে দেখা
+grep -rn "TODO" .|সব ফাইলে লেখা খোঁজা
+wc -l file.txt|লাইন গোনা
+sort names.txt ¦ uniq -c|একই লাইন কয়বার আছে
+sed 's/old/new/g' a.txt|লেখা বদলে দেখানো
+awk '{print $1}' a.txt|প্রতি লাইনের প্রথম শব্দ
+# Linux/Kali|অনুমতি
+chmod +x run.sh|স্ক্রিপ্ট চালানোর অনুমতি
+chmod 600 key.txt|শুধু মালিক পড়তে ও লিখতে পারবে
+id|বর্তমান ইউজার ও গ্রুপ
+# Linux/Kali|প্রসেস ও সিস্টেম
+ps aux|চলমান প্রসেস
+top|সরাসরি CPU ও মেমরি
+kill 1234|PID দিয়ে প্রসেস বন্ধ
+sleep 60 &|ব্যাকগ্রাউন্ডে চালানো
+df -h|স্টোরেজের খালি জায়গা
+du -sh *|কোনটা কত জায়গা নিচ্ছে
+free -h|RAM ব্যবহার
+uname -a|কার্নেলের তথ্য
+history|আগের কমান্ড
+man ls|কমান্ডের ম্যানুয়াল (man থাকলে)
+# Linux/Kali|নেটওয়ার্ক
+ip a|নেটওয়ার্ক ঠিকানা
+ping -c 4 example.com|সংযোগ পরীক্ষা
+curl -I https://example.com|সার্ভারের হেডার
+wget https://example.com/f.zip|ফাইল ডাউনলোড
+ssh user@host|দূরের কম্পিউটারে লগইন
+scp a.txt user@host:~/|SSH দিয়ে ফাইল পাঠানো
+# Linux/Kali|আর্কাইভ
+tar -czf work.tar.gz work|ফোল্ডার কমপ্রেস
+tar -xzf work.tar.gz|খোলা
+unzip app.zip|zip খোলা

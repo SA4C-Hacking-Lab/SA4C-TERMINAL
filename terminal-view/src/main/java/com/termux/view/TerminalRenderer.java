@@ -94,6 +94,7 @@ public final class TerminalRenderer {
             int lastRunStartColumn = -1;
             int lastRunStartIndex = 0;
             boolean lastRunFontWidthMismatch = false;
+            boolean lastRunShaped = false;
             int currentCharIndex = 0;
             float measuredWidthForRun = 0.f;
 
@@ -133,8 +134,11 @@ public final class TerminalRenderer {
                 final float measuredCodePointWidth = (codePoint < asciiMeasures.length) ? asciiMeasures[codePoint] : mTextPaint.measureText(line,
                     currentCharIndex, charsForCodePoint);
                 final boolean fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - codePointWcWidth) > 0.01;
+                // Indic scripts and emoji must reach the text shaper as one piece, or vowel signs and joins break.
+                final boolean shaped = needsShaping(codePoint);
+                final boolean splitForWidth = (fontWidthMismatch || lastRunFontWidthMismatch) && !(shaped && lastRunShaped);
 
-                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || fontWidthMismatch || lastRunFontWidthMismatch) {
+                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || splitForWidth || shaped != lastRunShaped) {
                     if (column == 0 || column == lastRunStartColumn) {
                         // Skip first column as there is nothing to draw, just record the current style.
                     } else {
@@ -156,6 +160,7 @@ public final class TerminalRenderer {
                     lastRunStartColumn = column;
                     lastRunStartIndex = currentCharIndex;
                     lastRunFontWidthMismatch = fontWidthMismatch;
+                    lastRunShaped = shaped;
                 }
                 measuredWidthForRun += measuredCodePointWidth;
                 column += codePointWcWidth;
@@ -177,6 +182,10 @@ public final class TerminalRenderer {
             drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
                 measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
         }
+    }
+
+    private static boolean needsShaping(int codePoint) {
+        return (codePoint >= 0x0900 && codePoint <= 0x0DFF) || (codePoint >= 0x1F000 && codePoint <= 0x1FAFF);
     }
 
     private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn, int runWidthColumns,
@@ -212,6 +221,10 @@ public final class TerminalRenderer {
         float left = startColumn * mFontWidth;
         float right = left + runWidthColumns * mFontWidth;
 
+        if (runWidthChars > 0 && needsShaping(Character.codePointAt(text, startCharIndex))) {
+            // Measure the shaped word; shrink it if too wide, never stretch it.
+            mes = Math.max(mTextPaint.measureText(text, startCharIndex, runWidthChars), runWidthColumns * mFontWidth);
+        }
         mes = mes / mFontWidth;
         boolean savedMatrix = false;
         if (Math.abs(mes - runWidthColumns) > 0.01) {

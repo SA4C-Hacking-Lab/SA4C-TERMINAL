@@ -446,7 +446,8 @@ private fun InstallBanner(vm: ShellViewModel, state: InstallState) {
       }
     }
     else -> {
-      if (vm.showEnvironmentBanner && vm.installedDistros.isEmpty()) Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+      // Linux distributions are optional: the native packages work without one, so do not ask for it.
+      if (vm.showEnvironmentBanner && vm.installedDistros.isEmpty() && !vm.nativeReady) Card(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("Linux environments", style = MaterialTheme.typography.titleSmall)

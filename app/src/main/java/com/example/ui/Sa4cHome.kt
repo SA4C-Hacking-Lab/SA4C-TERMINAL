@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -49,7 +50,9 @@ import com.example.R
 import com.example.shell.Distro
 import com.example.shell.ShellViewModel
 import com.example.ui.screens.LinuxChooser
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 const val SA4C_TELEGRAM = "https://t.me/SA4C_PUBLIC"
 
@@ -141,10 +144,10 @@ private data class SecurityTool(val id: String, val title: String, val icon: Str
 private val cliTools =
   listOf(
     SecurityTool("nmap", "Nmap", "👁", needsKali = false),
-    SecurityTool("nikto", "Nikto", "🛡"),
-    SecurityTool("sqlmap", "Sqlmap", "🗄"),
-    SecurityTool("ffuf", "FFuf", "⚡"),
-    SecurityTool("amass", "Amass", "🌐"),
+    SecurityTool("nikto", "Nikto", "🛡", needsKali = false),
+    SecurityTool("sqlmap", "Sqlmap", "🗄", needsKali = false),
+    SecurityTool("ffuf", "FFuf", "⚡", needsKali = false),
+    SecurityTool("amass", "Amass", "🌐", needsKali = false),
   )
 private val guiTools =
   listOf(
@@ -185,7 +188,10 @@ fun Sa4cMenu(
     SectionTitle("⭐  BlackHat EL Tools", Purple)
     ToolRow(cliTools, Purple, ::run)
     MenuButton("🕵  BlackHat OSINT Suite", Cyan) { onNavigate(ROUTE_BLACKHAT) }
-    MenuButton("🐧  Linux: Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }
+    MenuButton("🧰  SA4C Tools (সেক্টর অনুযায়ী)", Orange) { dialog = "sa4ctools" }
+    MenuButton("📖  Command Guide: SA4C ও Linux/Kali", Cyan) { dialog = "guide" }
+    InstalledLinux(shellVm, onOpen = { shellVm.runInNewTab(it.id); onTerminal() })
+    MenuButton("🐧  Install Linux (optional): Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }
     SectionTitle("🖥  GUI Tools & Utilities", Green)
     ToolRow(guiTools, Blue, ::run)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -219,6 +225,8 @@ fun Sa4cMenu(
   }
 
   when (dialog) {
+    "sa4ctools" -> Sa4cToolsDialog({ dialog = null }) { shellVm.runInNewTab(it); dialog = null; onTerminal() }
+    "guide" -> CommandGuideDialog { dialog = null }
     "about" ->
       InfoDialog("About SA4C TERMINAL", onClose = { dialog = null }) {
         Text("Terminal, Linux userland and security toolkit by SA4C.\nDREAM • LEARN • HACK • GROW\n\nPresented by MD. Liton Islam")
@@ -236,6 +244,59 @@ fun Sa4cMenu(
       }
   }
 }
+
+/** Every installed distribution with its version and size, to open or uninstall it. */
+@Composable
+private fun InstalledLinux(vm: ShellViewModel, onOpen: (Distro) -> Unit) {
+  var confirm by remember { mutableStateOf<Distro?>(null) }
+  SectionTitle("📂  Installed Linux", Green)
+  if (vm.installedDistros.isEmpty()) {
+    Text("None. Linux is optional: native packages work without it.", color = Color(0xFF94A3B8), fontSize = 12.sp)
+  }
+  vm.installedDistros.toList().forEach { distro ->
+    val size by produceState("…", distro, vm.removingDistro) {
+      value = withContext(Dispatchers.IO) { folderSize(vm.installer.rootfsDir(distro).path) }
+    }
+    Row(
+      modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(10.dp)).padding(10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(distro.title, color = Color.White, fontWeight = FontWeight.Bold)
+        Text("${vm.installer.installedRelease(distro) ?: ""} • $size", color = Cyan, fontSize = 11.sp)
+      }
+      if (vm.removingDistro == distro) {
+        Text("Removing…", color = Orange, fontSize = 12.sp)
+      } else {
+        TextButton(onClick = { onOpen(distro) }) { Text("Open", color = Green) }
+        TextButton(onClick = { confirm = distro }) { Text("Uninstall", color = Color(0xFFF87171)) }
+      }
+    }
+  }
+  confirm?.let { distro ->
+    AlertDialog(
+      onDismissRequest = { confirm = null },
+      title = { Text("Uninstall ${distro.title}?") },
+      text = { Text("Everything inside this Linux is deleted. Your app home folder and native packages are kept.") },
+      confirmButton = {
+        TextButton(onClick = {
+          vm.removeLinux(distro)
+          confirm = null
+        }) { Text("Uninstall") }
+      },
+      dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+    )
+  }
+}
+
+/** Uses du, which does not follow symbolic links. */
+private fun folderSize(path: String): String =
+  runCatching {
+    val process = ProcessBuilder("/system/bin/du", "-s", "-k", path).start()
+    val kb = process.inputStream.bufferedReader().readText().trim().split(Regex("\\s+")).first().toLong()
+    process.waitFor()
+    if (kb >= 1024 * 1024) "%.1f GB".format(kb / 1048576.0) else "${kb / 1024} MB"
+  }.getOrDefault("size unknown")
 
 @Composable
 private fun SectionTitle(text: String, color: Color) {
