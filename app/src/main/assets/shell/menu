@@ -1,3 +1,4 @@
 #!/system/bin/sh
 # Ask the app to open the SA4C menu (it watches the terminal title).
-printf '\033]0;menu\007\033]0;sa4c:menu\007'
+# The last, empty title gives the tab its normal name back.
+printf '\033]0;menu\007\033]0;sa4c:menu\007\033]0;\007'

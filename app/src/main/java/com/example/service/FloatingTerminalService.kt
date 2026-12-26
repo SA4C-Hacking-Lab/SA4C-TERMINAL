@@ -237,17 +237,16 @@ class FloatingTerminalService : Service() {
       session = TerminalSession(shell, home, args, ShellEnv.build(this@FloatingTerminalService, native), 2000, sessionClient)
       view.attachSession(session)
 
+      val body = android.widget.FrameLayout(this@FloatingTerminalService)
       var fullHeight = params.height
-      val keys = LinearLayout(this@FloatingTerminalService).apply { setBackgroundColor(Color.rgb(27, 37, 48)) }
       val grip = label("◢")
       val plus = label("＋")
       plus.setOnClickListener { addWindow() }
       val minimize = label("—")
       minimize.setOnClickListener {
-        val hide = view.visibility == android.view.View.VISIBLE
+        val hide = body.visibility == android.view.View.VISIBLE
         if (hide) fullHeight = params.height
-        view.visibility = if (hide) android.view.View.GONE else android.view.View.VISIBLE
-        keys.visibility = view.visibility
+        body.visibility = if (hide) android.view.View.GONE else android.view.View.VISIBLE
         params.height = if (hide) WindowManager.LayoutParams.WRAP_CONTENT else fullHeight
         // A minimized window gives the keyboard back to the app underneath.
         if (hide) setFocused(false) else focus(this)
@@ -259,14 +258,6 @@ class FloatingTerminalService : Service() {
       bar.addView(minimize)
       bar.addView(close)
 
-      listOf(
-        "ESC" to "\u001b", "TAB" to "\t", "^C" to "\u0003",
-        "↑" to "\u001b[A", "↓" to "\u001b[B", "→" to "\u001b[C",
-      ).forEach { (name, bytes) ->
-        val key = label(name).apply { gravity = Gravity.CENTER }
-        key.setOnClickListener { session.write(bytes) }
-        keys.addView(key, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-      }
       // Drag this corner to make the window bigger or smaller.
       var startWidth = 0
       var startHeight = 0
@@ -287,11 +278,12 @@ class FloatingTerminalService : Service() {
         }
         true
       }
-      keys.addView(grip)
+      grip.setBackgroundColor(Color.argb(150, 27, 37, 48))
+      body.addView(view, android.widget.FrameLayout.LayoutParams(-1, -1))
+      body.addView(grip, android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
 
       root.addView(bar)
-      root.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-      root.addView(keys)
+      root.addView(body, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
       wm.addView(root, params)
     }
 
@@ -312,7 +304,8 @@ class FloatingTerminalService : Service() {
         if (value) WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         else WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
       bar.setBackgroundColor(if (value) Color.rgb(0, 150, 100) else Color.rgb(27, 37, 48))
-      title.text = if (value) "▶ #$number typing here" else "≡ #$number"
+      title.text = if (value) "▶ #$number" else "≡ #$number"
+      title.maxLines = 1
       view.alpha = if (value) 1f else 0.6f
       update()
       if (value) view.requestFocus()

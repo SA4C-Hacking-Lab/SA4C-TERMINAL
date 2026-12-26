@@ -34,6 +34,23 @@ class LinuxInstaller(private val context: Context) {
   val homeDir = File(filesDir, "home")
   fun rootfsDir(d: Distro) = File(filesDir, "distro/${d.id}")
 
+  private val releasePrefs = context.getSharedPreferences("sa4c_linux", Context.MODE_PRIVATE)
+
+  /** The version the user picked for [d] (Kali uses its variant instead). */
+  fun chosenRelease(d: Distro): String = releasePrefs.getString(d.id, null) ?: d.releases.first().id
+
+  fun chooseRelease(d: Distro, id: String) {
+    releasePrefs.edit().putString(d.id, id).apply()
+  }
+
+  /** The version that is installed now, or null. */
+  fun installedRelease(d: Distro): String? {
+    val marker = File(rootfsDir(d), ".sa4c-installed")
+    if (!marker.exists()) return null
+    val text = marker.readText().trim()
+    return if (text == "default") d.releases.first().id else text
+  }
+
   private enum class Arch(val abi: String, val prootFile: String, val prootSha: String, val alpine: String, val debian: String) {
     AARCH64("arm64-v8a", "proot-v5.3.0-aarch64-static", "fa10b1a7818c2f5b1dcb5834450570c368c9ecf66d31521509621b95c4538a45", "aarch64", "arm64"),
     ARM("armeabi-v7a", "proot-v5.3.0-arm-static", "bf186a37c7a19621e5bf3cfdf6bce54bfa2e220f91eb7196318e699ac174cc69", "armv7", "armhf"),
@@ -157,7 +174,8 @@ class LinuxInstaller(private val context: Context) {
       val staging = File(root.parentFile, "${distro.id}.staging")
       val backup = File(root.parentFile, "${distro.id}.backup")
       InstallSafety.restoreBackupIfNeeded(root, backup)
-      val alreadyCorrect = marker.exists() && (distro != Distro.KALI || marker.readText().trim() == variant.id)
+      val wanted = if (distro == Distro.KALI) variant.id else chosenRelease(distro)
+      val alreadyCorrect = installedRelease(distro) == wanted
       if (!alreadyCorrect) {
         onState(InstallState.Running("Finding latest ${distro.title} release", null))
         val source = resolveSource(distro, arch, variant)
@@ -184,7 +202,7 @@ class LinuxInstaller(private val context: Context) {
           tarball.inputStream().use { TarGz.extract(it, staging, AndroidFs, source.stripComponents, decompress, shouldContinue) }
           if (!shouldContinue()) throw IOException("Cancelled.")
           configureRootfs(distro, staging)
-          File(staging, ".sa4c-installed").writeText(if (distro == Distro.KALI) "${variant.id}\n" else "default\n")
+          File(staging, ".sa4c-installed").writeText("$wanted\n")
           if (!shouldContinue()) throw IOException("Cancelled.")
           InstallSafety.replaceDirectoryAtomically(staging, root, backup)
         } finally {
@@ -220,21 +238,22 @@ class LinuxInstaller(private val context: Context) {
   private fun resolveSource(distro: Distro, arch: Arch, variant: KaliRootfsVariant): RootfsSource =
     when (distro) {
       Distro.ALPINE -> {
-        val base = "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/${arch.alpine}/"
+        val base = "https://dl-cdn.alpinelinux.org/alpine/${chosenRelease(distro)}/releases/${arch.alpine}/"
         val release =
           ReleaseIndex.findMiniRootfs(fetchText(base + "latest-releases.yaml"))
             ?: throw IOException("Alpine release index not understood.")
         RootfsSource(base + release.fileName, release.fileName, release.sha256, xz = false, stripComponents = 0)
       }
       Distro.UBUNTU -> {
-        val base = "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/"
+        val base = "https://cdimage.ubuntu.com/ubuntu-base/releases/${chosenRelease(distro)}/release/"
         RootfsResolver.ubuntuFromSums(fetchText(base + "SHA256SUMS"), base, arch.debian)
           ?: throw IOException("No Ubuntu base image found for ${arch.debian}.")
       }
       Distro.DEBIAN -> {
-        val hash = RootfsResolver.firstHash(fetchText(RootfsResolver.debianHashUrl(arch.debian)), 64)
+        val suite = chosenRelease(distro)
+        val hash = RootfsResolver.firstHash(fetchText(RootfsResolver.debianHashUrl(arch.debian, suite)), 64)
           ?: throw IOException("Debian checksum not available.")
-        RootfsResolver.debian(arch.debian, hash)
+        RootfsResolver.debian(arch.debian, hash, suite)
       }
       Distro.KALI ->
         RootfsResolver.kaliFromSums(fetchText(RootfsResolver.KALI_BASE + "SHA256SUMS"), arch.debian, variant)

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.shell.Distro
 import com.example.shell.ShellViewModel
+import com.example.ui.screens.LinuxChooser
 import kotlinx.coroutines.delay
 
 const val SA4C_TELEGRAM = "https://t.me/SA4C_PUBLIC"
@@ -165,15 +166,16 @@ fun Sa4cMenu(
 ) {
   val context = LocalContext.current
   var dialog by remember { mutableStateOf<String?>(null) }
+  var chooser by remember { mutableStateOf<String?>(null) }
 
   fun run(tool: SecurityTool) {
     if (tool.needsKali && Distro.KALI !in shellVm.installedDistros) {
-      Toast.makeText(context, "${tool.title} needs Kali Linux. Installing it first; tap ${tool.title} again when done.", Toast.LENGTH_LONG).show()
-      shellVm.openOrInstall(Distro.KALI)
+      Toast.makeText(context, "${tool.title} needs Kali Linux. Pick a version; tap ${tool.title} again when it is installed.", Toast.LENGTH_LONG).show()
+      chooser = "kali"
     } else {
       shellVm.runInNewTab("sa4c-tool ${tool.id}")
+      onTerminal()
     }
-    onTerminal()
   }
 
   Column(
@@ -183,6 +185,7 @@ fun Sa4cMenu(
     SectionTitle("⭐  BlackHat EL Tools", Purple)
     ToolRow(cliTools, Purple, ::run)
     MenuButton("🕵  BlackHat OSINT Suite", Cyan) { onNavigate(ROUTE_BLACKHAT) }
+    MenuButton("🐧  Linux: Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }
     SectionTitle("🖥  GUI Tools & Utilities", Green)
     ToolRow(guiTools, Blue, ::run)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -209,6 +212,10 @@ fun Sa4cMenu(
     }
     MenuButton(">_  Back to Terminal (Hide Menu)", Purple, onClick = onTerminal)
     Text("Use security tools only on systems you own or are allowed to test.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+  }
+
+  chooser?.let { which ->
+    LinuxChooser(shellVm, only = if (which == "kali") Distro.KALI else null, onDismiss = { chooser = null }, onPicked = onTerminal)
   }
 
   when (dialog) {

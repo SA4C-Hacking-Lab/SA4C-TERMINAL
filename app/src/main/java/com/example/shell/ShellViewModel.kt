@@ -480,6 +480,17 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     installLinux(distro, variant)
   }
 
+  /** Opens [distro] if version [release] is installed, otherwise downloads and installs that version. */
+  fun openRelease(distro: Distro, release: String) {
+    if (distro == Distro.KALI) {
+      openOrInstall(distro, KaliRootfsVariant.values().first { it.id == release })
+      return
+    }
+    installer.chooseRelease(distro, release)
+    if (distro in installedDistros && installer.installedRelease(distro) == release) runInNewTab(distro.id)
+    else installLinux(distro)
+  }
+
   fun installLinux(
     distro: Distro,
     variant: KaliRootfsVariant = KaliRootfsVariant.MINIMAL,

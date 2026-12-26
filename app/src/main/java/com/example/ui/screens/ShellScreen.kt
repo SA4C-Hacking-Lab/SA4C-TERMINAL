@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.verticalScroll
+import com.example.shell.releases
 import androidx.compose.runtime.saveable.rememberSaveable
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
@@ -550,10 +552,7 @@ private fun ExtraKeysRow(vm: ShellViewModel, onMenu: () -> Unit) {
 
   when (picker) {
     "cmd" -> PickerDialog("Commands", if (vm.nativeReady) nativeCommands else commands, "", { picker = null }) { vm.sendText(it) }
-    "linux" ->
-      PickerDialog("Linux", Distro.values().map { (if (it in vm.installedDistros) "Open " else "Install ") + it.title }, "", { picker = null }) { choice ->
-        Distro.values().firstOrNull { choice.endsWith(it.title) }?.let { vm.openOrInstall(it) }
-      }
+    "linux" -> LinuxChooser(vm, onDismiss = { picker = null })
     "more" ->
       // onPick may open another picker, so dismissing must not reset it.
       PickerDialog("More", more.map { it.first }, "", { if (picker == "more") picker = null }) { choice ->
@@ -584,29 +583,69 @@ private fun ExtraKeysRow(vm: ShellViewModel, onMenu: () -> Unit) {
       KeyChip("⋯", key, active = allKeys) { allKeys = !allKeys }
       KeyChip("MENU", Modifier.weight(1.6f), onClick = onMenu)
     }
-    if (allKeys) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      val key = Modifier.weight(1f)
-      KeyChip("ESC", key) { vm.sendKey(KeyEvent.KEYCODE_ESCAPE) }
-      KeyChip("TAB", key) { vm.sendKey(KeyEvent.KEYCODE_TAB) }
-      KeyChip("CTRL", key, active = vm.ctrlOn) { vm.ctrlOn = !vm.ctrlOn }
-      KeyChip("ALT", key, active = vm.altOn) { vm.altOn = !vm.altOn }
-      KeyChip("HOME", key) { vm.sendKey(KeyEvent.KEYCODE_MOVE_HOME) }
-      KeyChip("↑", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_UP) }
-      KeyChip("END", key) { vm.sendKey(KeyEvent.KEYCODE_MOVE_END) }
-      KeyChip("/", key) { vm.sendText("/") }
-    }
-    if (allKeys) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      val key = Modifier.weight(1f)
-      KeyChip("CMD", key) { picker = "cmd" }
-      KeyChip("LINUX", key) { picker = "linux" }
-      KeyChip("-", key) { vm.sendText("-") }
-      KeyChip("←", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_LEFT) }
-      KeyChip("↓", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_DOWN) }
-      KeyChip("→", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) }
-      KeyChip("PASTE", key) { vm.paste() }
-      KeyChip("MORE", key) { picker = "more" }
+    // Only the keys that the first row does not already have.
+    if (allKeys) {
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val key = Modifier.weight(1f)
+        KeyChip("HOME", key) { vm.sendKey(KeyEvent.KEYCODE_MOVE_HOME) }
+        KeyChip("←", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_LEFT) }
+        KeyChip("↓", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_DOWN) }
+        KeyChip("→", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        KeyChip("END", key) { vm.sendKey(KeyEvent.KEYCODE_MOVE_END) }
+        KeyChip("PGUP", key) { vm.sendKey(KeyEvent.KEYCODE_PAGE_UP) }
+        KeyChip("PGDN", key) { vm.sendKey(KeyEvent.KEYCODE_PAGE_DOWN) }
+      }
+      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val key = Modifier.weight(1f)
+        KeyChip("CMD", key) { picker = "cmd" }
+        KeyChip("LINUX", key) { picker = "linux" }
+        KeyChip("PASTE", key) { vm.paste() }
+        KeyChip("|", key) { vm.sendText("|") }
+        KeyChip("~", key) { vm.sendText("~") }
+        KeyChip("MORE", key) { picker = "more" }
+      }
     }
   }
+}
+
+/** Lists every distribution and version; [only] limits it to one distribution. */
+@Composable
+fun LinuxChooser(vm: ShellViewModel, only: Distro? = null, onDismiss: () -> Unit, onPicked: () -> Unit = {}) {
+  var replace by remember { mutableStateOf<Pair<Distro, String>?>(null) }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(if (replace == null) "Choose Linux version" else "Replace installed version?") },
+    text = {
+      Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val pending = replace
+        if (pending != null) {
+          Text("Installing this version deletes the files inside your current ${pending.first.title}. Your app home folder is kept.")
+          Button(onClick = { vm.openRelease(pending.first, pending.second); onPicked(); onDismiss() }) { Text("Delete and install") }
+        } else {
+          (only?.let { listOf(it) } ?: Distro.values().toList()).forEach { distro ->
+            Text(distro.title, style = MaterialTheme.typography.titleSmall)
+            val installed = if (distro in vm.installedDistros) vm.installer.installedRelease(distro) else null
+            distro.releases.forEach { release ->
+              OutlinedButton(
+                onClick = {
+                  if (installed != null && installed != release.id) replace = distro to release.id
+                  else {
+                    vm.openRelease(distro, release.id)
+                    onPicked()
+                    onDismiss()
+                  }
+                },
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Text((if (installed == release.id) "Open " else "Install ") + release.title)
+              }
+            }
+          }
+        }
+      }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
 }
 
 @Composable

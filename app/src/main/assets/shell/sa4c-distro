@@ -1,6 +1,7 @@
 #!/system/bin/sh
 # sa4c-distro [--root] <alpine|ubuntu|debian|kali> [command [args...]]
-# Linux shells start as an unprivileged user. --root requests PRoot simulated root only.
+# Linux shells start as the unprivileged user "sa4c" (default password: sa4c); "sudo su" gives root.
+# --root requests PRoot simulated root directly. Neither is Android root.
 ROOT_MODE=0
 if [ "$1" = "--root" ]; then ROOT_MODE=1; shift; fi
 DISTRO="$1"
@@ -57,6 +58,29 @@ if [ -r /storage/emulated/0 ]; then
   EXTRA="$EXTRA -b /storage/emulated/0:/sdcard"
 fi
 
+# An earlier version put a password-less "sudo" stand-in here; remove it so that real sudo is used.
+if grep -q "^# SA4C:" "$ROOTFS/usr/local/bin/sudo" 2>/dev/null; then rm -f "$ROOTFS/usr/local/bin/sudo"; fi
+
+# Give "sa4c" and "root" the default password "sa4c" (SHA-512 hash below), unless one was already set.
+DEFAULT_HASH='$6$sa4cterm$.TYBidEVaObi0cPNR/sABBFOlVwvF6lSy3Z9PArSVDGxX27jdTO6LHX4nj7lMtHt6M4WwB0Zb1ZCAxWbgqkle0'
+SHADOW="$ROOTFS/etc/shadow"
+if [ -e "$SHADOW" ]; then
+  chmod u+rw "$SHADOW" 2>/dev/null
+  for u in sa4c root; do
+    if ! grep -q "^$u:" "$SHADOW"; then
+      printf '%s:%s:19000:0:99999:7:::\n' "$u" "$DEFAULT_HASH" >> "$SHADOW"
+    elif grep -q "^$u:[!*x]*:" "$SHADOW"; then
+      sed -i "s|^$u:[!*x]*:|$u:$DEFAULT_HASH:|" "$SHADOW"
+    fi
+  done
+fi
+# Allow "sa4c" to use sudo (read by sudo once it is installed).
+if [ ! -e "$ROOTFS/etc/sudoers.d/sa4c" ]; then
+  mkdir -p "$ROOTFS/etc/sudoers.d" &&
+    printf 'sa4c ALL=(ALL:ALL) ALL\n' > "$ROOTFS/etc/sudoers.d/sa4c" &&
+    chmod 0440 "$ROOTFS/etc/sudoers.d/sa4c"
+fi
+
 # Termux's proot (bundled in the APK) keeps its loader and libraries next to our helpers.
 if [ -f "$SA4C_PREFIX/libexec/proot/loader" ]; then
   export PROOT_LOADER="$SA4C_PREFIX/libexec/proot/loader"
@@ -64,6 +88,14 @@ if [ -f "$SA4C_PREFIX/libexec/proot/loader" ]; then
   export LD_LIBRARY_PATH="$SA4C_PREFIX/lib"
   unset PROOT_NO_SECCOMP
   EXTRA="$EXTRA --sysvipc -L"
+fi
+
+# Ubuntu, Debian and Alpine images ship without sudo: install it once, on the first normal login.
+if [ $# -eq 0 ] && [ "$ROOT_MODE" -eq 0 ] && [ ! -e "$ROOTFS/usr/bin/sudo" ]; then
+  echo "Installing sudo (first start only)..."
+  sh "$SA4C_PREFIX/bin/sa4c-distro" --root "$DISTRO" /bin/sh -c \
+    'if command -v apk >/dev/null 2>&1; then apk add sudo; else apt-get update && apt-get install -y sudo; fi' ||
+    echo "sudo could not be installed; it will be tried again next time." >&2
 fi
 
 if [ $# -eq 0 ]; then
