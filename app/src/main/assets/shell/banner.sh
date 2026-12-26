@@ -1,0 +1,14 @@
+# Welcome banner, once per interactive shell. Delete this file's line in your rc files to hide it.
+case $- in *i*) ;; *) return 0 ;; esac
+[ -n "$SA4C_BANNER_SHOWN" ] && return 0
+SA4C_BANNER_SHOWN=1
+printf '\033[1;36m ███████╗ █████╗ \033[35m██╗  ██╗ ██████╗\n'
+printf '\033[36m ██╔════╝██╔══██╗\033[35m██║  ██║██╔════╝\n'
+printf '\033[36m ███████╗███████║\033[35m███████║██║\n'
+printf '\033[36m ╚════██║██╔══██║\033[35m╚════██║██║\n'
+printf '\033[36m ███████║██║  ██║\033[35m     ██║╚██████╗\n'
+printf '\033[36m ╚══════╝╚═╝  ╚═╝\033[35m     ╚═╝ ╚═════╝\n'
+printf '\033[1;37m          T E R M I N A L\n'
+printf '\033[1;32m  DREAM • LEARN • HACK • GROW\033[0m\n\n'
+printf 'Welcome to SA4C Terminal!\n'
+printf "Type '\033[1;33mmenu\033[0m' to open the main menu.\n\n"

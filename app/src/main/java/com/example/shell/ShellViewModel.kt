@@ -100,6 +100,10 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   /** Every TerminalView on screen, so that all split panes redraw while their programs run. */
   val paneViews = mutableMapOf<TerminalSession, TerminalView>()
 
+  /** Counts "menu" commands typed in the terminal; the app opens the menu page on each. */
+  var menuRequest by mutableIntStateOf(0)
+    private set
+
   var splitView by mutableStateOf(prefs.getBoolean("split_view", false))
     private set
   var splitColumns by mutableIntStateOf(prefs.getInt("split_columns", 1).coerceIn(1, MAX_SPLIT_COLUMNS))
@@ -124,6 +128,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       withContext(Dispatchers.IO) {
         installer.installScripts()
+        installSa4cExtras()
         setUpNative()
         repairNative()
       }
@@ -239,8 +244,28 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     val zsh = File(NativeBootstrap.prefix(ShellEnv.filesDir(ctx)), "bin/zsh")
     if (!zsh.canExecute() || !smartShellConfig().exists() || File(installer.homeDir, ".sa4c/use-bash").exists()) return null
     val rc = File(installer.homeDir, ".zshrc")
-    if (!rc.exists()) rc.writeText("source ${smartShellConfig().path}\n# Your own settings go below this line.\n")
+    if (!rc.exists()) rc.writeText("source ${smartShellConfig().path}\n$BANNER_HOOK# Your own settings go below this line.\n")
     return zsh
+  }
+
+  /** The "menu" and "sa4c-tool" commands and the welcome banner. */
+  private fun installSa4cExtras() {
+    runCatching {
+      val bin = File(ShellEnv.filesDir(ctx), "sa4c/bin").apply { mkdirs() }
+      for (name in listOf("menu", "sa4c-tool")) {
+        val target = File(bin, name)
+        ctx.assets.open("shell/$name").use { input -> target.outputStream().use { input.copyTo(it) } }
+        target.setExecutable(true, false)
+      }
+      val dir = File(installer.homeDir, ".sa4c").apply { mkdirs() }
+      ctx.assets.open("shell/banner.sh").use { input -> File(dir, "banner.sh").outputStream().use { input.copyTo(it) } }
+      for (name in listOf(".bashrc", ".profile", ".zshrc")) {
+        val rc = File(installer.homeDir, name)
+        // .zshrc is created together with the smart shell; creating it here would skip its setup.
+        if (name == ".zshrc" && !rc.exists()) continue
+        if (!rc.exists() || BANNER_HOOK !in rc.readText()) rc.appendText("\n$BANNER_HOOK")
+      }
+    }.onFailure { Log.w(TAG, "Could not install the SA4C extras", it) }
   }
 
   // ---- sessions ---------------------------------------------------------------------------------
@@ -525,6 +550,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       }
 
       override fun onTitleChanged(changedSession: TerminalSession) {
+        if (changedSession.title == "sa4c:menu") menuRequest++
         titleTick++
       }
 
@@ -616,5 +642,6 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   companion object {
     private const val TAG = "SA4C-Shell"
     private const val MAX_SPLIT_COLUMNS = 3
+    private const val BANNER_HOOK = "[ -f ~/.sa4c/banner.sh ] && . ~/.sa4c/banner.sh\n"
   }
 }

@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.border
@@ -89,7 +90,7 @@ private val TerminalBg = Color(0xFF0B0F14)
 
 /** SA4C PTY terminal with extra keys and a Linux/package installer. */
 @Composable
-fun ShellScreen(vm: ShellViewModel) {
+fun ShellScreen(vm: ShellViewModel, onMenu: () -> Unit = {}) {
   val installState by vm.installState.collectAsStateWithLifecycle()
   // Reading titleTick makes tab labels refresh when a program changes the terminal title.
   @Suppress("UNUSED_VARIABLE") val tick = vm.titleTick
@@ -119,7 +120,8 @@ fun ShellScreen(vm: ShellViewModel) {
   }
 
   Column(modifier = Modifier.fillMaxSize().background(TerminalBg).imePadding()) {
-    TabsRow(vm)
+    // Terminal-only mode: the tab bar appears once there is something to switch between.
+    if (vm.sessions.size > 1 || vm.splitView) TabsRow(vm)
     if (!imeVisible) InstallBanner(vm, installState)
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -143,7 +145,7 @@ fun ShellScreen(vm: ShellViewModel) {
         }
       }
     }
-    ExtraKeysRow(vm)
+    ExtraKeysRow(vm, onMenu)
   }
 }
 
@@ -510,8 +512,9 @@ private val nativeCommands =
 
 /** Two fixed rows of equally wide keys, so nothing scrolls out of sight. */
 @Composable
-private fun ExtraKeysRow(vm: ShellViewModel) {
+private fun ExtraKeysRow(vm: ShellViewModel, onMenu: () -> Unit) {
   val context = LocalContext.current
+  var allKeys by rememberSaveable { mutableStateOf(false) }
   var picker by remember { mutableStateOf<String?>(null) }
 
   fun float() {
@@ -525,6 +528,7 @@ private fun ExtraKeysRow(vm: ShellViewModel) {
 
   val more: List<Pair<String, () -> Unit>> =
     listOf(
+      "New tab" to { vm.newSession() },
       "Paste" to { vm.paste() },
       "Bigger text" to { vm.changeFont(1) },
       "Smaller text" to { vm.changeFont(-1) },
@@ -567,7 +571,20 @@ private fun ExtraKeysRow(vm: ShellViewModel) {
     modifier = Modifier.fillMaxWidth().background(Color(0xFF111820)).padding(horizontal = 4.dp, vertical = 4.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
+    // The everyday keys; "⋯" opens the full set.
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      val key = Modifier.weight(1f)
+      KeyChip("ESC", key) { vm.sendKey(KeyEvent.KEYCODE_ESCAPE) }
+      KeyChip("TAB", key) { vm.sendKey(KeyEvent.KEYCODE_TAB) }
+      KeyChip("CTRL", key, active = vm.ctrlOn) { vm.ctrlOn = !vm.ctrlOn }
+      KeyChip("ALT", key, active = vm.altOn) { vm.altOn = !vm.altOn }
+      KeyChip("-", key) { vm.sendText("-") }
+      KeyChip("/", key) { vm.sendText("/") }
+      KeyChip("↑", key) { vm.sendKey(KeyEvent.KEYCODE_DPAD_UP) }
+      KeyChip("⋯", key, active = allKeys) { allKeys = !allKeys }
+      KeyChip("MENU", Modifier.weight(1.6f), onClick = onMenu)
+    }
+    if (allKeys) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
       val key = Modifier.weight(1f)
       KeyChip("ESC", key) { vm.sendKey(KeyEvent.KEYCODE_ESCAPE) }
       KeyChip("TAB", key) { vm.sendKey(KeyEvent.KEYCODE_TAB) }
@@ -578,7 +595,7 @@ private fun ExtraKeysRow(vm: ShellViewModel) {
       KeyChip("END", key) { vm.sendKey(KeyEvent.KEYCODE_MOVE_END) }
       KeyChip("/", key) { vm.sendText("/") }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (allKeys) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
       val key = Modifier.weight(1f)
       KeyChip("CMD", key) { picker = "cmd" }
       KeyChip("LINUX", key) { picker = "linux" }

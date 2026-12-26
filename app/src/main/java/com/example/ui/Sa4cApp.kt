@@ -1,7 +1,17 @@
 package com.example.ui
 
+import com.example.blackhat.viewmodel.MainViewModel as OsintViewModel
+import com.example.blackhat.ui.MultiOsintApp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.background
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -19,19 +29,11 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,47 +68,8 @@ const val ROUTE_PACKAGES = "packages"
 const val ROUTE_WORKSPACE = "workspace"
 const val ROUTE_PERMISSIONS = "permissions"
 const val ROUTE_ENVIRONMENTS = "environments"
-
-private data class NavDestination(
-  val route: String,
-  val labelRes: Int,
-  val selectedIcon: ImageVector,
-  val unselectedIcon: ImageVector,
-)
-
-private val destinations =
-  listOf(
-    NavDestination(
-      ROUTE_SHELL,
-      R.string.nav_shell,
-      Icons.Filled.Code,
-      Icons.Outlined.Code,
-    ),
-    NavDestination(
-      ROUTE_PACKAGES,
-      R.string.nav_packages,
-      Icons.Filled.Inventory2,
-      Icons.Outlined.Inventory2,
-    ),
-    NavDestination(
-      ROUTE_DESKTOP,
-      R.string.nav_desktop,
-      Icons.Filled.DesktopWindows,
-      Icons.Outlined.DesktopWindows,
-    ),
-    NavDestination(
-      ROUTE_WORKSPACE,
-      R.string.nav_workspace,
-      Icons.Filled.Folder,
-      Icons.Outlined.Folder,
-    ),
-    NavDestination(
-      ROUTE_PERMISSIONS,
-      R.string.nav_permissions,
-      Icons.Filled.Security,
-      Icons.Outlined.Security,
-    ),
-  )
+const val ROUTE_MENU = "menu"
+const val ROUTE_BLACKHAT = "blackhat"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,89 +104,59 @@ fun Sa4cApp(
   }
 
   val navigateToRoute: (String) -> Unit = { route ->
-    navController.navigate(route) {
-      popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-      launchSingleTop = true
-      restoreState = true
-    }
+    if (route == ROUTE_SHELL) navController.popBackStack(ROUTE_SHELL, inclusive = false)
+    else navController.navigate(route) { launchSingleTop = true }
+  }
+
+  // The app opens on the bare terminal; MENU (or the "menu" command) opens the main page.
+  val context = LocalContext.current
+  val prefs = remember { context.getSharedPreferences("sa4c_ui", android.content.Context.MODE_PRIVATE) }
+  var autoShowMenu by remember { mutableStateOf(prefs.getBoolean("auto_menu", false)) }
+  val openMenu: () -> Unit = { navController.navigate(ROUTE_MENU) { launchSingleTop = true } }
+  val backToTerminal: () -> Unit = { navController.popBackStack(ROUTE_SHELL, inclusive = false) }
+  var autoShown by rememberSaveable { mutableStateOf(false) }
+  var handledRequest by rememberSaveable { mutableIntStateOf(shellVm.menuRequest) }
+  LaunchedEffect(shellVm.menuRequest) {
+    if (shellVm.menuRequest > handledRequest) openMenu()
+    handledRequest = shellVm.menuRequest
   }
 
   Sa4cTerminalTheme(darkTheme = darkTheme) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-      val useNavigationRail = maxWidth >= 600.dp
-      val fullBleed = currentRoute == ROUTE_SHELL
-
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
       Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
+        containerColor = if (currentRoute == ROUTE_SHELL) Color.Black else MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
-          // The Shell tab stays full screen.
-          if (!fullBleed) {
-            CenterAlignedTopAppBar(
-              title = {
-                Text(
-                  text = "SA4C-TERMINAL",
-                  style = MaterialTheme.typography.titleMedium,
-                  fontWeight = FontWeight.Bold,
-                  color = MaterialTheme.colorScheme.primary,
-                )
-              },
-              colors =
-                TopAppBarDefaults.centerAlignedTopAppBarColors(
-                  containerColor = MaterialTheme.colorScheme.surface
-                ),
-            )
-          }
-        },
-        bottomBar = {
-          if (!useNavigationRail) {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-              destinations.forEach { dest ->
-                val selected = currentRoute == dest.route
-                val label = stringResource(dest.labelRes)
-                NavigationBarItem(
-                  selected = selected,
-                  onClick = { navigateToRoute(dest.route) },
-                  icon = {
-                    Icon(
-                      imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                      contentDescription = label,
-                    )
-                  },
-                  label = { Text(label) },
-                  modifier = Modifier.testTag("nav_${dest.route}"),
-                )
-              }
-            }
-          }
+          Sa4cHeader(
+            subtitle = if (currentRoute == ROUTE_SHELL) "Powerful Terminal for Hackers" else "All-in-One Cyber Toolkit",
+            onMore = if (currentRoute == ROUTE_MENU) null else openMenu,
+            modifier = Modifier.statusBarsPadding(),
+          )
         },
       ) { innerPadding ->
-        // Consume what is already padded so the screens' imePadding() does not add the bottom bar height again.
+        // Consume what is already padded so the screens' imePadding() does not add it again.
         Row(modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
-          if (useNavigationRail) {
-            NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
-              destinations.forEach { dest ->
-                val selected = currentRoute == dest.route
-                val label = stringResource(dest.labelRes)
-                NavigationRailItem(
-                  selected = selected,
-                  onClick = { navigateToRoute(dest.route) },
-                  icon = {
-                    Icon(
-                      imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                      contentDescription = label,
-                    )
-                  },
-                  label = { Text(label) },
-                  modifier = Modifier.testTag("nav_${dest.route}"),
-                )
-              }
-            }
-          }
-
           Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             NavHost(navController = navController, startDestination = ROUTE_SHELL) {
-              composable(ROUTE_SHELL) { ShellScreen(vm = shellVm) }
+              composable(ROUTE_SHELL) { ShellScreen(vm = shellVm, onMenu = openMenu) }
+              composable(ROUTE_MENU) {
+                Sa4cMenu(
+                  shellVm = shellVm,
+                  autoShow = autoShowMenu,
+                  onAutoShow = {
+                    autoShowMenu = it
+                    prefs.edit().putBoolean("auto_menu", it).apply()
+                  },
+                  onNavigate = { navController.navigate(it) { launchSingleTop = true } },
+                  onTerminal = backToTerminal,
+                )
+              }
+              composable(ROUTE_BLACKHAT) {
+                // Activity scope keeps the scan results when the page is closed and opened again.
+                val owner = LocalContext.current as ComponentActivity
+                MultiOsintApp(viewModel = viewModel<OsintViewModel>(owner))
+              }
               composable(ROUTE_PERMISSIONS) { PermissionCenterScreen() }
               composable(ROUTE_ENVIRONMENTS) {
                 EnvironmentManagerScreen(vm = shellVm, onOpenShell = { navigateToRoute(ROUTE_SHELL) })
@@ -269,6 +202,10 @@ fun Sa4cApp(
                 )
               }
             }
+          }
+          LaunchedEffect(Unit) {
+            if (autoShowMenu && !autoShown) openMenu()
+            autoShown = true
           }
         }
       }
