@@ -658,7 +658,16 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
       override fun readShiftKey(): Boolean = shiftOn.also { if (it) shiftOn = false }
       override fun readFnKey(): Boolean = false
 
-      override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?): Boolean = false
+      override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?): Boolean {
+        // Ctrl+L: clear here too, in case the program cannot. ^L is still sent, so the shell redraws its prompt.
+        val emulator = session?.emulator
+        if (ctrlDown && (codePoint == 'l'.code || codePoint == 'L'.code) && emulator != null && !emulator.isAlternateBufferActive) {
+          val clear = "\u001b[H\u001b[2J\u001b[3J".toByteArray()
+          emulator.append(clear, clear.size)
+          activeView?.onScreenUpdated()
+        }
+        return false
+      }
       override fun onEmulatorSet() {}
 
       override fun logError(tag: String?, message: String?) { Log.e(tag ?: TAG, message ?: "") }

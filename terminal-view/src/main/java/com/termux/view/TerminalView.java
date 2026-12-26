@@ -787,6 +787,9 @@ public final class TerminalView extends View {
             return super.onKeyDown(keyCode, event);
         }
 
+        // A modifier pressed on its own must not use up the on-screen CTRL/ALT/SHIFT toggle.
+        if (KeyEvent.isModifierKey(keyCode)) return super.onKeyDown(keyCode, event);
+
         final int metaState = event.getMetaState();
         final boolean controlDown = event.isCtrlPressed() || mClient.readControlKey();
         final boolean leftAltDown = (metaState & KeyEvent.META_ALT_LEFT_ON) != 0 || mClient.readAltKey();
