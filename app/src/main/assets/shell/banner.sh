@@ -2,6 +2,9 @@
 case $- in *i*) ;; *) return 0 ;; esac
 [ -n "$SA4C_BANNER_SHOWN" ] && return 0
 SA4C_BANNER_SHOWN=1
+# Once per app start: later tabs and command tabs stay clean. The app removes this mark when it starts.
+[ -e "$HOME/.sa4c/banner.shown" ] && return 0
+: > "$HOME/.sa4c/banner.shown"
 printf '\033[1;36m ███████╗ █████╗ \033[35m██╗  ██╗ ██████╗\n'
 printf '\033[36m ██╔════╝██╔══██╗\033[35m██║  ██║██╔════╝\n'
 printf '\033[36m ███████╗███████║\033[35m███████║██║\n'

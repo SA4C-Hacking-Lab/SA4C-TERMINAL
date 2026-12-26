@@ -261,6 +261,10 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         target.setExecutable(true, false)
       }
       val dir = File(installer.homeDir, ".sa4c").apply { mkdirs() }
+      if (!bannerReset) {
+        File(dir, "banner.shown").delete()
+        bannerReset = true
+      }
       ctx.assets.open("shell/banner.sh").use { input -> File(dir, "banner.sh").outputStream().use { input.copyTo(it) } }
       for (name in listOf(".bashrc", ".profile", ".zshrc")) {
         val rc = File(installer.homeDir, name)
@@ -683,6 +687,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     }
 
   companion object {
+    private var bannerReset = false // per app process
     private const val TAG = "SA4C-Shell"
     private const val MAX_SPLIT_COLUMNS = 3
     private const val BANNER_HOOK = "[ -f ~/.sa4c/banner.sh ] && . ~/.sa4c/banner.sh\n"
