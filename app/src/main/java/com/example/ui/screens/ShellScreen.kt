@@ -36,6 +36,7 @@ import com.termux.terminal.TerminalColors
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.heightIn
@@ -370,8 +371,10 @@ private fun buildTerminalMenu(view: TerminalView, vm: ShellViewModel, menu: andr
   item("Exit app (close all shells)") { vm.exitApp() }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun TabsRow(vm: ShellViewModel) {
+  var closing by remember { mutableStateOf<com.termux.terminal.TerminalSession?>(null) }
   Row(
     modifier = Modifier.fillMaxWidth().background(Color(0xFF111820)).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -389,25 +392,32 @@ private fun TabsRow(vm: ShellViewModel) {
         Text("${vm.splitColumns} col", color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
       }
     }
+    // Compact numbered tabs without a close mark, so a stray tap cannot end a session.
+    // Hold a tab (or tap the open one again) to close it; closing always asks first.
     vm.sessions.forEachIndexed { index, s ->
       val selected = index == vm.activeIndex
-      val title = s.title?.takeIf { it.isNotBlank() }?.take(18) ?: "shell"
       Surface(
         color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color(0xFF1B2530),
         shape = MaterialTheme.shapes.small,
         border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-        modifier = Modifier.clickable { vm.selectSession(index) },
+        modifier = Modifier.combinedClickable(
+          onClick = { if (selected) closing = s else vm.selectSession(index) },
+          onLongClick = { closing = s },
+        ),
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
-          Text("${index + 1}: $title", color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-          Icon(
-            Icons.Filled.Close,
-            contentDescription = "Close tab",
-            tint = Color(0xFFB0BAC5),
-            modifier = Modifier.padding(start = 6.dp).height(16.dp).clickable { vm.closeSession(index) },
-          )
-        }
+        Text("${index + 1}", color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
       }
+    }
+    closing?.let { target ->
+      val index = vm.sessions.indexOf(target)
+      if (index < 0) closing = null
+      else AlertDialog(
+        onDismissRequest = { closing = null },
+        title = { Text("Close tab ${index + 1}?") },
+        text = { Text("${target.title?.takeIf { it.isNotBlank() } ?: "shell"}\n\nAnything running in it will stop.") },
+        confirmButton = { TextButton(onClick = { closing = null; vm.closeSession(index) }) { Text("Close") } },
+        dismissButton = { TextButton(onClick = { closing = null }) { Text("Keep") } },
+      )
     }
     Surface(color = Color(0xFF1B2530), shape = MaterialTheme.shapes.small, modifier = Modifier.clickable { vm.newSession() }) {
       Icon(Icons.Filled.Add, contentDescription = "New tab", tint = Color.White, modifier = Modifier.padding(6.dp))
