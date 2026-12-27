@@ -68,7 +68,7 @@ object Power {
     val admin = component(context)
     val active = dpm.isAdminActive(admin)
     fun needsAdmin() = "error: run 'sa-admin on' first and confirm on the phone screen\n"
-    fun denied(e: Exception) = "error: this phone's Android version refuses this without full device-owner status (${e.javaClass.simpleName})\n"
+    fun denied(e: Throwable) = "error: this phone's Android version refuses this without full device-owner status (${e.javaClass.simpleName})\n"
     return when (args[0]) {
       "status" -> buildString {
         append(if (active) "Device admin: on\n" else "Device admin: off\n")

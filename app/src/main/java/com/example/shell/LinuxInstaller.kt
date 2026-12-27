@@ -355,12 +355,10 @@ class LinuxInstaller(private val context: Context) {
         eval "${'$'}(dircolors -b 2>/dev/null)"
         alias ls='ls --color=auto'
         # ---------------------------------------------------------------
-      """.trimIndent() + "
-"
+      """.trimIndent() + "\n"
       val skel = File(root, "etc/skel/.zshrc")
       skel.parentFile?.mkdirs()
-      if (!skel.exists() || "SA4C: enable tab-completion" !in skel.readText()) skel.appendText("
-$zshSnippet")
+      if (!skel.exists() || "SA4C: enable tab-completion" !in skel.readText()) skel.appendText("\n$zshSnippet")
     }
     File(root, "root").mkdirs()
     File(root, "sa4c-home").mkdirs()
