@@ -94,7 +94,9 @@ fun NmapScreen(onTerminal: (String) -> Unit) {
       if (o.flag == "-oX §" || o.flag == "--resume §" || (o.needsValue && value.isEmpty() && !o.optional)) emptyList()
       else o.flag.split(" ").map { it.replace("§", value) }
     }
-    return base + picked + words(extra)
+    val own = picked + words(extra)
+    // The person's -p replaces a profile's -F; nmap refuses both.
+    return (if (own.any { it.startsWith("-p") }) base - "-F" else base) + own
   }
 
   fun quoted(a: String) = if (a.none { it.isWhitespace() }) a else if ('"' in a) "'$a'" else "\"$a\""
@@ -224,7 +226,9 @@ fun NmapScreen(onTerminal: (String) -> Unit) {
       OutlinedTextField(manual ?: ("nmap " + (arguments() + words(target)).joinToString(" ") { quoted(it) }), { manual = it }, Modifier.fillMaxWidth(),
         label = { Text(t("কমান্ড (নিজে বদলানো যায়)", "Command (editable)")) })
       if (manual != null) TextButton(onClick = { manual = null }) { Text(t("↺ অপশন থেকে কমান্ড বানাও", "↺ Build from options")) }
-      Button(onClick = { scan() }, modifier = Modifier.fillMaxWidth()) {
+      val problem = manual?.let { nmapProblem(words(it), true) } ?: if (manual == null) nmapProblem(arguments(), target.isNotBlank()) else null
+      problem?.let { Text("⚠ " + t(it.first, it.second), color = Color(0xFFFDE047), fontSize = 13.sp) }
+      Button(onClick = { scan() }, enabled = problem == null, modifier = Modifier.fillMaxWidth()) {
         Text(if (running) t("▶ আরেকটি স্ক্যান শুরু", "▶ Start another scan") else t("▶ স্ক্যান শুরু", "▶ Start scan"))
       }
     }

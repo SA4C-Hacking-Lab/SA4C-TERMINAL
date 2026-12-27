@@ -217,3 +217,26 @@ internal fun osIcon(os: String): String {
     else -> "💻"
   }
 }
+
+/** Why nmap would refuse these arguments, as Bangla to English; null when they are fine. */
+internal fun nmapProblem(args: List<String>, hasTarget: Boolean): Pair<String, String>? {
+  val tcp = listOf("-sA", "-b", "-sT", "-sF", "-sI", "-sM", "-sN", "-sS", "-sW", "-sX")
+  val scans = args.filter { it in tcp || it in listOf("-sU", "-sY", "-sZ", "-sO") }
+  val ports = args.any { it == "-F" || it.startsWith("-p") }
+  val noPortScan = args.firstOrNull { it == "-sL" || it == "-sn" }
+  val noTargetNeeded = listOf("-iL", "-iR", "--iflist", "-V", "-h", "--script-help", "--script-updatedb", "--resume")
+  return when {
+    noPortScan != null && (scans.isNotEmpty() || ports) -> {
+      val clash = (scans + args.filter { it == "-F" || it.startsWith("-p") }).joinToString()
+      "$noPortScan পোর্ট স্ক্যান করে না, তাই $clash এর সাথে চলবে না। $noPortScan অথবা $clash বাদ দিন।" to
+        "$noPortScan does no port scan, so it cannot be used with $clash. Remove one side."
+    }
+    "-F" in args && args.any { it.startsWith("-p") } ->
+      "-F আর -p একসাথে চলবে না। একটা বাদ দিন।" to "-F and -p cannot be used together."
+    args.count { it in tcp } > 1 ->
+      "TCP স্ক্যান একটাই বাছুন: ${args.filter { it in tcp }.joinToString()}" to "Pick only one TCP scan type."
+    !hasTarget && args.none { a -> noTargetNeeded.any { a == it } } ->
+      "উপরে টার্গেট লিখুন (IP বা ডোমেইন)।" to "Enter a target (IP or domain) above."
+    else -> null
+  }
+}
