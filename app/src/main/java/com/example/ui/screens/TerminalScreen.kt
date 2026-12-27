@@ -188,6 +188,8 @@ fun TerminalScreen(
 
   var showNewSessionDialog by remember { mutableStateOf(false) }
   var showOverflowMenu by remember { mutableStateOf(false) }
+  var showOtherApps by remember { mutableStateOf(false) }
+  if (showOtherApps) com.example.update.AppStoreScreen(onClose = { showOtherApps = false })
   var showQuickTray by remember { mutableStateOf(false) }
   var showOutputSearch by remember { mutableStateOf(false) }
   var outputSearchQuery by remember { mutableStateOf("") }
@@ -353,6 +355,13 @@ fun TerminalScreen(
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val allText = activeSession.lines.joinToString("\n") { it.text }
                 cm.setPrimaryClip(ClipData.newPlainText("SA4C Output", allText))
+              },
+            )
+            DropdownMenuItem(
+              text = { Text("Other Apps") },
+              onClick = {
+                showOverflowMenu = false
+                showOtherApps = true
               },
             )
             DropdownMenuItem(

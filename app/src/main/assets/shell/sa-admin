@@ -1,0 +1,2 @@
+#!/system/bin/sh
+exec sa4c-api admin "$@"

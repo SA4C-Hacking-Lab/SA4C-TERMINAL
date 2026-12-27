@@ -1,0 +1,107 @@
+package com.example.update
+
+import android.content.Context
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONArray
+
+/** Apps from SA4C_RELEASE. Tag V_<app>.<version>.<sub>. */
+object AppStore {
+  private const val API = "https://api.github.com/repos/SA4C2589/SA4C_RELEASE/releases?per_page=100"
+
+  data class Release(val app: Int, val version: Int, val sub: Int, val title: String, val file: String, val url: String, val size: Long) {
+    val label get() = "$app.$version.$sub"
+    val fileName get() = "${label}_$file"
+  }
+
+  data class Item(val app: Int, val name: String, val versions: List<Release>)
+
+  fun dir(context: Context) = File(context.filesDir, "home/apps").apply { mkdirs() }
+
+  fun downloaded(context: Context): List<File> =
+    dir(context).listFiles { f -> f.name.endsWith(".apk") }?.sortedBy { it.name }.orEmpty()
+
+  /** Blocking. Falls back to the last saved list when offline. */
+  fun catalog(context: Context): List<Item> {
+    val cache = File(context.cacheDir, "apps.json")
+    runCatching { cache.writeText(open(API).inputStream.bufferedReader().use { it.readText() }) }
+    if (!cache.exists()) return emptyList()
+    return runCatching { parse(cache.readText()) }.getOrDefault(emptyList())
+  }
+
+  fun parse(json: String): List<Item> {
+    val array = JSONArray(json)
+    val releases = (0 until array.length()).mapNotNull { i ->
+      val r = array.getJSONObject(i)
+      val tag = Regex("V_(\\d+)\\.(\\d+)\\.(\\d+)").matchEntire(r.getString("tag_name")) ?: return@mapNotNull null
+      val assets = r.getJSONArray("assets")
+      val asset = (0 until assets.length()).map { assets.getJSONObject(it) }
+        .firstOrNull { it.getString("name").endsWith(".apk") } ?: return@mapNotNull null
+      val (app, version, sub) = tag.destructured
+      val title = r.optString("name").replace(Regex("V_[\\d.]+"), "").trim()
+      Release(app.toInt(), version.toInt(), sub.toInt(), title, asset.getString("name"),
+        asset.getString("browser_download_url"), asset.getLong("size"))
+    }
+    return releases.groupBy { it.app }.toSortedMap().map { (app, list) ->
+      val sorted = list.sortedWith(compareByDescending<Release> { it.version }.thenByDescending { it.sub })
+      val name = sorted.firstOrNull { it.title.isNotEmpty() && it.title != "null" }?.title
+        ?: sorted.first().file.removeSuffix(".apk")
+      Item(app, name, sorted)
+    }
+  }
+
+  /** Blocking. */
+  fun download(context: Context, release: Release): File? = runCatching {
+    val target = File(dir(context), release.fileName)
+    if (target.length() != release.size) {
+      val part = File(dir(context), release.fileName + ".part")
+      open(release.url).inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }
+      check(part.length() == release.size && part.renameTo(target))
+    }
+    target
+  }.getOrNull()
+
+  fun install(context: Context, apk: File) {
+    if (!AppUpdater.canInstall(context)) AppUpdater.openInstallPermission(context)
+    else runCatching { AppUpdater.install(context, apk, ownPackage = false) }
+  }
+
+  /** Opens the app if it is installed on the phone. */
+  fun launch(context: Context, apk: File): Boolean {
+    val name = context.packageManager.getPackageArchiveInfo(apk.path, 0)?.packageName ?: return false
+    val intent = context.packageManager.getLaunchIntentForPackage(name) ?: return false
+    context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    return true
+  }
+
+  /** The `sa-apps` command. Long work runs in the background: the bridge waits only 10 s. */
+  fun command(context: Context, args: String): String {
+    val parts = args.trim().split(" ")
+    val number = parts.getOrNull(1)?.toIntOrNull()
+    return when (parts[0]) {
+      "list" -> catalog(context).joinToString("") { "${it.app}) ${it.name}  ${it.versions.first().label}\n" }
+        .ifEmpty { "error: could not load the app list\n" }
+      "downloaded" -> downloaded(context).joinToString("") { "${it.name}\n" }.ifEmpty { "Nothing downloaded.\n" }
+      "download", "install", "open" -> {
+        if (number == null) return "error: give the app number, see sa-apps list\n"
+        val local = downloaded(context).filter { it.name.startsWith("$number.") }
+        if (parts[0] == "open") {
+          return if (local.any { Space.open(context, it) || launch(context, it) }) "" else "error: not installed. Run sa-apps install $number\n"
+        }
+        Thread {
+          val release = catalog(context).firstOrNull { it.app == number }?.versions?.first()
+          val apk = release?.let { download(context, it) }
+          if (apk != null && parts[0] == "install") install(context, apk)
+        }.start()
+        "Started. Check with: sa-apps downloaded\n"
+      }
+      else -> "usage: sa-apps list | downloaded | download N | install N | open N\n"
+    }
+  }
+
+  private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
+    connectTimeout = 7_000
+    readTimeout = 30_000
+  }
+}

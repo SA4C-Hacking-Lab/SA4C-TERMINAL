@@ -26,6 +26,12 @@ interface ApiBackend {
 
   fun info(): String
 
+  fun apps(args: String): String = "error: not available\n"
+
+  fun shizuku(command: String): String = "error: not available\n"
+
+  fun admin(action: String): String = "error: not available\n"
+
   fun torch(on: Boolean): Boolean = false
 
   fun share(text: String) {}
@@ -94,6 +100,9 @@ class ApiBridge(private val dir: File, private val backend: ApiBackend, private 
       "wake-lock" -> { backend.wakeLock(true); "" }
       "wake-unlock" -> { backend.wakeLock(false); "" }
       "storage-setup" -> { backend.setupStorage(); "Requesting storage permission on the phone screen...\n" }
+      "apps" -> backend.apps(arg)
+      "shizuku" -> backend.shizuku(arg.replace('\u001e', '\n'))
+      "admin" -> backend.admin(arg)
       "info" -> backend.info() + "\n"
       "torch" -> if (backend.torch(arg.trim() == "on")) "" else "error: no flashlight\n"
       "share" -> { backend.share(unescape(arg)); "" }

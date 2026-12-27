@@ -195,6 +195,25 @@ fun PermissionCenterScreen() {
       }
     }
 
+    Card(modifier = Modifier.fillMaxWidth().testTag("permission_install_mode")) {
+      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Install apps", style = MaterialTheme.typography.titleMedium)
+        Text("Lets SA4C install its own updates and other APKs. Android asks you to confirm.")
+        OutlinedButton(onClick = { com.example.update.AppUpdater.openInstallPermission(context) }) {
+          Text("Open install permission")
+        }
+      }
+    }
+
+    Card(modifier = Modifier.fillMaxWidth().testTag("permission_admin_mode")) {
+      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Device admin", style = MaterialTheme.typography.titleMedium)
+        Text("Optional. Lets sa-admin lock the screen. Turn it off before uninstalling SA4C.")
+        OutlinedButton(onClick = { com.example.update.Power.requestAdmin(context) }) { Text("Turn on") }
+        OutlinedButton(onClick = { com.example.update.Power.removeAdmin(context) }) { Text("Turn off") }
+      }
+    }
+
     Card(modifier = Modifier.fillMaxWidth().testTag("permission_adb_mode")) {
       Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("ADB Mode", style = MaterialTheme.typography.titleMedium)

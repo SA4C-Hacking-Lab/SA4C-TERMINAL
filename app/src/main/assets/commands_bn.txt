@@ -85,3 +85,22 @@ du -sh Documents|ফোল্ডারটি কত জায়গা নিয
 df -h|ডিস্কে খালি জায়গা দেখায়
 tree -L 2 projects|ফোল্ডারের গঠন গাছের মতো দেখায়
 readlink -f ./notes.txt|ফাইলের আসল পূর্ণ পথ দেখায়
+Device power (apps, Shizuku, admin)|ডিভাইস নিয়ন্ত্রণ (অ্যাপ, শিজুকু, অ্যাডমিন)
+sa-apps list|SA4C_RELEASE থেকে ডাউনলোডযোগ্য অ্যাপের তালিকা
+sa-apps download 1|১ নম্বর অ্যাপ ~/apps ফোল্ডারে ডাউনলোড করুন
+sa-apps install 1|১ নম্বর অ্যাপ ফোনে ইনস্টল করুন
+sa-apps open 1|১ নম্বর অ্যাপ খুলুন (ফোন বা SA4C Space-এ)
+sa-apps downloaded|ইতিমধ্যে ডাউনলোড করা অ্যাপের তালিকা
+sa-shizuku pm list packages|শিজুকু দিয়ে যেকোনো কমান্ড চালান (ADB-স্তরের অ্যাক্সেস, রুট ছাড়াই)
+sa-admin status|ডিভাইস অ্যাডমিন ও ক্যামেরা লক চালু কিনা দেখুন
+sa-admin on|ডিভাইস অ্যাডমিন চালু করুন (ফোনে নিশ্চিত করুন)
+sa-admin off|ডিভাইস অ্যাডমিন বন্ধ করুন
+sa-admin lock|এখনই স্ক্রিন লক করুন
+sa-admin require-pin 6|কমপক্ষে ৬ সংখ্যার লক-স্ক্রিন পিন বাধ্যতামূলক করুন
+sa-admin clear-password-policy|উপরের পিন বাধ্যবাধকতা তুলে দিন
+sa-admin camera off|পুরো ফোনে ক্যামেরা বন্ধ করে দিন
+sa-admin camera on|ক্যামেরা আবার চালু করুন
+sa-admin protect com.example.app|নির্দিষ্ট অ্যাপ আনইনস্টল হতে বাধা দিন
+sa-admin unprotect com.example.app|সেই অ্যাপ আবার আনইনস্টল করা যাবে
+sa-admin encrypt-status|ফোনের স্টোরেজ এনক্রিপ্ট করা আছে কিনা দেখুন
+sa-admin encrypt|স্টোরেজ এনক্রিপশন চান (বেশিরভাগ ফোনে এটা এমনিতেই চালু থাকে)

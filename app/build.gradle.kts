@@ -19,8 +19,8 @@ android {
     // userland) from app storage for apps that target API 29 or newer. Required for the bundled Linux userland.
     targetSdk = 28
     buildConfigField("String", "SA4C_BOOTSTRAP_BASE_URL", "\"https://github.com/SA4C-Hacking-Lab/SA4C-PACKAGES/releases/download/apt-aarch64\"")
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = System.getenv("SA4C_VERSION_CODE")?.toIntOrNull() ?: 1
+    versionName = "1.0.${System.getenv("SA4C_VERSION_CODE") ?: "0"}"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -1,4 +1,48 @@
 #!/system/bin/sh
+# sa4c-help [en|bn]   (defaults to bn when the phone's language is Bangla)
+mode="$1"
+if [ -z "$mode" ]; then
+  case "$LANG" in bn*) mode=bn ;; *) mode=en ;; esac
+fi
+
+if [ "$mode" = bn ]; then
+cat <<'EOF'
+SA4C-TERMINAL দ্রুত সাহায্য
+  alpine | ubuntu | debian | kali | fedora | parrot     ইনস্টল করা Linux পরিবেশে ঢুকুন
+  ns                                  Kali খোলার দ্রুত শর্টকাট
+  kali --root                         PRoot সিমুলেটেড-রুট সেশন (Android root নয়)
+  sa use <distro>                     প্যাকেজ টার্গেট বাছুন
+  sa update | upgrade                 বাছাই করা Linux পরিবেশ আপডেট/আপগ্রেড করুন
+  sa install <package>                বাছাই করা পরিবেশে প্যাকেজ ইনস্টল করুন
+  sa search <text>                    বাছাই করা পরিবেশে প্যাকেজ খুঁজুন
+  sa4c-setup-storage                  অনুমোদিত ফোন স্টোরেজ ~/storage-এ যুক্ত করুন
+  sa4c-clipboard-get|set              ক্লিপবোর্ড পড়ুন বা লিখুন
+  sa4c-toast, sa4c-vibrate             ফোনের ফিডব্যাক সহায়ক
+  sa4c-notification, sa4c-battery-status
+  sa4c-open <file|url>, sa4c-open-url <url>
+  sa4c-html <file.html>               স্থানীয় HTML ফাইল SA4C-তে দেখুন
+  sa4c-wake-lock | sa4c-wake-unlock   ব্যাকগ্রাউন্ড wake lock নিয়ন্ত্রণ
+  sa4c-torch on|off, sa4c-share <text>
+  sa4c-info                            ডিভাইস/অ্যাপ তথ্য দেখুন
+  ~/.shortcuts/*                      RUN কী-তে তালিকাভুক্ত স্ক্রিপ্ট
+  sa4c-backup <distro> [file]          Linux পরিবেশ ব্যাকআপ করুন
+  sa4c-restore <distro> <file>         Linux পরিবেশ ফিরিয়ে আনুন
+  inside Linux: sa4c-desktop           ঐচ্ছিক VNC ডেস্কটপ
+  sa-apps list|download N|install N|open N|downloaded
+                                       SA4C_RELEASE থেকে অ্যাপ নামানো ও ইনস্টল
+  sa-shizuku <command>                 Shizuku দিয়ে যেকোনো কমান্ড (রুট ছাড়া)
+  sa-admin status|on|off|lock          ডিভাইস অ্যাডমিন ও স্ক্রিন লক
+  sa-admin require-pin N|clear-password-policy
+                                       লক-স্ক্রিন PIN বাধ্যতামূলক করুন/তুলে দিন
+  sa-admin camera on|off               ফোনের ক্যামেরা চালু/বন্ধ
+  sa-admin protect|unprotect <pkg>      অ্যাপ আনইনস্টল হওয়া আটকান/অনুমতি দিন
+  sa-admin encrypt|encrypt-status      স্টোরেজ এনক্রিপশন অনুরোধ/যাচাই
+Android ব্যাকগ্রাউন্ড প্রসেস বন্ধ করে দিতে পারে। Shell ট্যাবে KEEP চেপে ব্যাকগ্রাউন্ড সাপোর্ট চান।
+PRoot root মোড সিমুলেটেড; এটা Android ডিভাইস root দেয় না।
+sa-admin-এর কিছু অপশন (protect/unprotect, জোরপূর্বক encrypt) কিছু ফোনে কাজ নাও করতে পারে, কারণ Android-এ এগুলোর জন্য পূর্ণ device-owner status লাগে।
+English: sa4c-help en
+EOF
+else
 cat <<'EOF'
 SA4C-TERMINAL quick help
   alpine | ubuntu | debian | kali | fedora | parrot     enter an installed Linux environment
@@ -21,6 +65,19 @@ SA4C-TERMINAL quick help
   sa4c-backup <distro> [file]          save a Linux environment
   sa4c-restore <distro> <file>         restore a Linux environment
   inside Linux: sa4c-desktop           optional desktop over VNC
+  sa-apps list|download N|install N|open N|downloaded
+                                       download and install apps from SA4C_RELEASE
+  sa-shizuku <command>                 run any command via Shizuku (no root)
+  sa-admin status|on|off|lock          device admin and screen lock
+  sa-admin require-pin N|clear-password-policy
+                                       require or clear a lock-screen PIN
+  sa-admin camera on|off               enable/disable the phone camera
+  sa-admin protect|unprotect <pkg>      block/allow an app's uninstall
+  sa-admin encrypt|encrypt-status      request/check storage encryption
 Android may stop background processes. Use KEEP in the Shell tab to request background support.
 PRoot root mode is simulated and cannot grant Android device root.
+Some sa-admin options (protect/unprotect, forcing encryption) may be refused on phones that
+require full device-owner status for them.
+Bangla: sa4c-help bn
 EOF
+fi

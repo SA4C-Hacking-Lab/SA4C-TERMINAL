@@ -149,6 +149,12 @@ class AndroidApiBackend(
 
   override fun setupStorage() = onSetupStorage()
 
+  override fun apps(args: String): String = com.example.update.AppStore.command(ctx, args)
+
+  override fun shizuku(command: String): String = com.example.update.Power.shizuku(command)
+
+  override fun admin(action: String): String = com.example.update.Power.admin(ctx, action)
+
   override fun info(): String =
     "{\"device\": \"${Build.MANUFACTURER} ${Build.MODEL}\", \"android\": ${Build.VERSION.SDK_INT}, \"abi\": \"${Build.SUPPORTED_ABIS.firstOrNull()}\"}"
 }

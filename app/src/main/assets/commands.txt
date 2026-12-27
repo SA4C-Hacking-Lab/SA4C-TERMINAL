@@ -527,3 +527,22 @@ scp a.txt user@host:~/|Send a file over SSH
 tar -czf work.tar.gz work|Compress a folder
 tar -xzf work.tar.gz|Extract a tar.gz
 unzip app.zip|Extract a zip
+# SA4C|Device power (apps, Shizuku, admin)
+sa-apps list|List apps available to download from SA4C_RELEASE
+sa-apps download 1|Download app number 1 into ~/apps
+sa-apps install 1|Install app number 1 on the phone
+sa-apps open 1|Open app number 1 (phone or SA4C Space)
+sa-apps downloaded|List apps already downloaded
+sa-shizuku pm list packages|Run any command via Shizuku (ADB-level access, no root)
+sa-admin status|Show whether device admin and the camera lock are on
+sa-admin on|Turn on device admin (confirm on screen)
+sa-admin off|Turn off device admin
+sa-admin lock|Lock the screen right now
+sa-admin require-pin 6|Require a lock-screen PIN of at least 6 digits
+sa-admin clear-password-policy|Remove the PIN requirement set above
+sa-admin camera off|Disable the phone camera system-wide
+sa-admin camera on|Re-enable the phone camera
+sa-admin protect com.example.app|Block a given app from being uninstalled
+sa-admin unprotect com.example.app|Allow that app to be uninstalled again
+sa-admin encrypt-status|Check whether phone storage is encrypted
+sa-admin encrypt|Request storage encryption (most phones already do this by default)

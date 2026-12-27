@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
       var joined by remember { mutableStateOf(prefs.getBoolean("telegram_joined", false)) }
       if (joined) {
         Sa4cApp()
+        com.example.update.UpdatePrompt()
       } else {
         TelegramGate {
           prefs.edit().putBoolean("telegram_joined", true).apply()

@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# sa-apps list | downloaded | download N | install N | open N
+exec sa4c-api apps "$@"

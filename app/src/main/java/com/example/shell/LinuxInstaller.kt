@@ -59,7 +59,7 @@ class LinuxInstaller(private val context: Context) {
 
   private val SCRIPTS = listOf(
     "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "fedora", "parrot", "ns", "apk", "pkg", "sa", "SA", "apt", "apt-get", "sa4c-api",
-    "sa4c-torch", "sa4c-share", "sa4c-tasker", "sa4c-html", "sa4c-pkg", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help",
+    "sa4c-torch", "sa4c-share", "sa4c-tasker", "sa4c-html", "sa4c-pkg", "sa-apps", "sa-shizuku", "sa-admin", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help",
     "sa4c-clipboard-get", "sa4c-clipboard-set", "sa4c-toast", "sa4c-vibrate", "sa4c-battery-status", "sa4c-notification",
     "sa4c-open", "sa4c-open-url", "sa4c-wake-lock", "sa4c-wake-unlock", "sa4c-setup-storage", "sa4c-info",
   )
