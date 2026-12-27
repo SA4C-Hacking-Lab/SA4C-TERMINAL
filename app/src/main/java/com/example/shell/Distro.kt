@@ -13,6 +13,8 @@ enum class Distro(val id: String, val title: String, val minFreeMb: Long, val lo
   UBUNTU("ubuntu", "Ubuntu", 700, "/bin/bash"),
   DEBIAN("debian", "Debian", 600, "/bin/bash"),
   KALI("kali", "Kali Linux", 2500, "/bin/bash"),
+  FEDORA("fedora", "Fedora", 900, "/bin/bash"),
+  PARROT("parrot", "Parrot OS", 1500, "/bin/bash"),
 }
 
 /** One installable version of a distribution. */
@@ -25,6 +27,8 @@ val Distro.releases: List<LinuxRelease>
       Distro.ALPINE -> listOf(LinuxRelease("latest-stable", "Latest stable"), LinuxRelease("v3.21", "3.21"))
       Distro.UBUNTU -> listOf(LinuxRelease("24.04", "24.04 LTS"), LinuxRelease("26.04", "26.04 LTS"), LinuxRelease("22.04", "22.04 LTS"))
       Distro.DEBIAN -> listOf(LinuxRelease("trixie", "13 Trixie"), LinuxRelease("bookworm", "12 Bookworm"))
+      Distro.FEDORA -> listOf(LinuxRelease("latest", "Latest"))
+      Distro.PARROT -> listOf(LinuxRelease("latest", "Latest (core)"))
       Distro.KALI -> KaliRootfsVariant.values().map { LinuxRelease(it.id, "${it.title} (~${it.minFreeMb / 1000} GB free)") }
     }
 

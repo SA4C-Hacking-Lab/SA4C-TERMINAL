@@ -18,7 +18,7 @@ usage() {
   cat <<USAGE
 SA4C Package Manager (active environment: $DISTRO)
 Usage: sa <command> [packages...]
-  use <native|alpine|ubuntu|debian|kali>  select environment
+  use <native|alpine|ubuntu|debian|kali|fedora|parrot>  select environment
   update                          refresh package indexes
   upgrade                         upgrade installed packages
   install <name...>               install packages
@@ -47,13 +47,13 @@ if [ "${1:-}" = "" ] && [ "$cmd" = remove ]; then echo "sa remove: package requi
 
 if [ "$cmd" = use ]; then
   case "${1:-}" in
-    native|alpine|ubuntu|debian|kali)
+    native|alpine|ubuntu|debian|kali|fedora|parrot)
       mkdir -p "$(dirname "$STATE")" || exit 1
       printf '%s\n' "$1" > "$STATE" || exit 1
       echo "SA4C environment: $1"
       [ "$1" = native ] || [ -f "$(dirname "$SA4C_PREFIX")/distro/$1/.sa4c-installed" ] || echo "Note: $1 is not installed yet. Install it from the Shell tab first." >&2
       exit 0 ;;
-    *) echo "sa use: choose native, alpine, ubuntu, debian or kali" >&2; exit 2 ;;
+    *) echo "sa use: choose native, alpine, ubuntu, debian, kali, fedora or parrot" >&2; exit 2 ;;
   esac
 fi
 case "$cmd" in

@@ -1,11 +1,11 @@
 #!/system/bin/sh
-# sa4c-distro [--root] <alpine|ubuntu|debian|kali> [command [args...]]
+# sa4c-distro [--root] <alpine|ubuntu|debian|kali|fedora|parrot> [command [args...]]
 # Linux shells start as the unprivileged user "sa4c" (default password: sa4c); "sudo su" gives root.
 # --root requests PRoot simulated root directly. Neither is Android root.
 ROOT_MODE=0
 if [ "$1" = "--root" ]; then ROOT_MODE=1; shift; fi
 DISTRO="$1"
-[ -z "$DISTRO" ] && { echo "usage: sa4c-distro [--root] <alpine|ubuntu|debian|kali> [command...]" >&2; exit 2; }
+[ -z "$DISTRO" ] && { echo "usage: sa4c-distro [--root] <alpine|ubuntu|debian|kali|fedora|parrot> [command...]" >&2; exit 2; }
 shift
 unset LD_PRELOAD
 : "${SA4C_PREFIX:?PREFIX is not set}"
@@ -28,6 +28,13 @@ if [ -f "$ROOTFS/etc/group" ] && ! grep -q '^sa4c:' "$ROOTFS/etc/group"; then
   printf 'sa4c:x:10000:\n' >> "$ROOTFS/etc/group"
 fi
 chmod 0777 "$ROOTFS/home/sa4c" "$ROOTFS/tmp" 2>/dev/null || true
+# Folders, programs, links and archives get their own colours in ls.
+mkdir -p "$ROOTFS/etc/profile.d"
+cat > "$ROOTFS/etc/profile.d/sa4c-colors.sh" <<'COLORS'
+alias ls='ls --color=auto'
+alias ll='ls -alF --color=auto'
+alias grep='grep --color=auto'
+COLORS
 # The "sa4c" account was added by hand, so it has no startup files: without them a login shell
 # never reads ~/.bashrc and aliases are lost in every new tab.
 for h in "$ROOTFS/home/sa4c" "$ROOTFS/root"; do
@@ -37,6 +44,7 @@ for h in "$ROOTFS/home/sa4c" "$ROOTFS/root"; do
   if [ ! -e "$h/.profile" ] && [ ! -e "$h/.bash_profile" ] && [ ! -e "$h/.bash_login" ]; then
     echo 'if [ -n "$BASH_VERSION" ] && [ -f ~/.bashrc ]; then . ~/.bashrc; fi' > "$h/.profile"
   fi
+  grep -q sa4c-colors "$h/.bashrc" 2>/dev/null || echo '. /etc/profile.d/sa4c-colors.sh' >> "$h/.bashrc"
 done
 # Some Android kernels/seccomp policies kill proot's seccomp accelerator, so it is off by default.
 # Set SA4C_PROOT_FAST=1 to try the faster mode.
@@ -142,7 +150,7 @@ fi
 if [ $# -eq 0 ] && [ "$ROOT_MODE" -eq 0 ] && [ ! -e "$ROOTFS/usr/bin/sudo" ]; then
   echo "Installing sudo (first start only)..."
   sh "$SA4C_PREFIX/bin/sa4c-distro" --root "$DISTRO" /bin/sh -c \
-    'if command -v apk >/dev/null 2>&1; then apk add sudo; else apt-get update && apt-get install -y sudo; fi' ||
+    'if command -v apk >/dev/null 2>&1; then apk add sudo; elif command -v dnf >/dev/null 2>&1; then dnf install -y sudo; else apt-get update && apt-get install -y sudo; fi' ||
     echo "sudo could not be installed; it will be tried again next time." >&2
 fi
 

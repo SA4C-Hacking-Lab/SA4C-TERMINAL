@@ -1,3 +1,8 @@
+Help, projects and backup|সাহায্য, প্রজেক্ট ও ব্যাকআপ
+why ls /nofolder|কমান্ড চালিয়ে ভুল হলে বাংলায় বুঝিয়ে দেয়
+new-project python myapp|নতুন প্রজেক্ট তৈরি (python, web, c, java)
+home-backup|home ফোল্ডার Downloads-এ ব্যাকআপ
+home-backup restore file.tar.gz|ব্যাকআপ ফিরিয়ে আনে
 Run code (all languages)|কোড চালানো (সব ভাষা)
 nano hello.c|ধাপ ১: কোড লিখুন, Ctrl+O দিয়ে সেভ করে Ctrl+X দিয়ে বের হন
 run hello.py|Python: সরাসরি (নেটিভে) চলে

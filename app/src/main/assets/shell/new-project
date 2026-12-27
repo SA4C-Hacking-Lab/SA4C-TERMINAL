@@ -1,0 +1,14 @@
+#!/system/bin/sh
+# new-project <python|web|c|java> <name>: a small starter project.
+t="$1"; n="$2"
+case "$t:$n" in ?*:?*) ;; *) echo "Usage: new-project <python|web|c|java> <name>"; exit 2 ;; esac
+[ -e "$n" ] && { echo "'$n' আগে থেকেই আছে / already exists."; exit 1; }
+case "$t" in
+  python) f=main.py; code='print("Hello from SA4C")' ;;
+  web) f=index.html; code='<!doctype html><meta charset="utf-8"><title>SA4C</title><h1>Hello from SA4C</h1>' ;;
+  c) f=main.c; code='#include <stdio.h>
+int main(void) { puts("Hello from SA4C"); return 0; }' ;;
+  java) f=Main.java; code='public class Main { public static void main(String[] a) { System.out.println("Hello from SA4C"); } }' ;;
+  *) echo "Unknown type: $t"; exit 2 ;;
+esac
+mkdir -p "$n" && printf '%s\n' "$code" > "$n/$f" && echo "তৈরি হয়েছে / Created. চালাতে: cd $n && run $f"

@@ -172,6 +172,8 @@ class LinuxEnvironmentBackup(
       Distro.UBUNTU -> setOf("ubuntu")
       Distro.DEBIAN -> setOf("debian")
       Distro.KALI -> setOf("kali")
+      Distro.FEDORA -> setOf("fedora")
+      Distro.PARROT -> setOf("parrot", "debian")
     }
     if (id !in expected) {
       throw IOException("This archive is not a ${distro.title} backup (detected: ${id ?: "unknown"}).")

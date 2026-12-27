@@ -255,7 +255,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   private fun installSa4cExtras() {
     runCatching {
       val bin = File(ShellEnv.filesDir(ctx), "sa4c/bin").apply { mkdirs() }
-      for (name in listOf("menu", "sa4c-tool", "sa4c-quick", "run")) {
+      for (name in listOf("menu", "sa4c-tool", "sa4c-quick", "run", "why", "new-project", "home-backup")) {
         val target = File(bin, name)
         ctx.assets.open("shell/$name").use { input -> target.outputStream().use { input.copyTo(it) } }
         target.setExecutable(true, false)

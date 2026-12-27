@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# parrot - enter or run a command inside Parrot OS (via proot)
+exec "$SA4C_PREFIX/bin/sa4c-distro" parrot "$@"

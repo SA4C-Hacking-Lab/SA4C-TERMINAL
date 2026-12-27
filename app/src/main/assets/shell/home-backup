@@ -1,0 +1,13 @@
+#!/system/bin/sh
+# home-backup [restore <file>]: save or restore the native home folder in phone Downloads.
+dir="$HOME/storage/downloads"
+[ -d "$dir" ] || { echo "আগে স্টোরেজ পারমিশন দিন / Allow storage first: sa4c-setup-storage"; exit 1; }
+if [ "$1" = restore ]; then
+  [ -f "$2" ] || { echo "Usage: home-backup restore <file>"; ls "$dir"/sa4c-home-*.tar.gz 2>/dev/null; exit 2; }
+  printf 'একই নামের ফাইল বদলে যাবে। চালাবেন? (yes/no): '; read -r ok
+  [ "$ok" = yes ] || exit 0
+  tar -xzf "$2" -C "$HOME" && echo "Restore সম্পন্ন / done."
+  exit
+fi
+out="$dir/sa4c-home-$(date +%Y%m%d-%H%M%S).tar.gz"
+tar -czf "$out" -C "$HOME" --exclude=./storage . && echo "Backup: $out" || { rm -f "$out"; echo "Backup ব্যর্থ / failed."; exit 1; }

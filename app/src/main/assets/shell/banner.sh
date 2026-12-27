@@ -1,5 +1,7 @@
 # Welcome banner, once per interactive shell. Delete this file's line in your rc files to hide it.
 case $- in *i*) ;; *) return 0 ;; esac
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
 [ -n "$SA4C_BANNER_SHOWN" ] && return 0
 SA4C_BANNER_SHOWN=1
 # Once per app start: later tabs and command tabs stay clean. The app removes this mark when it starts.

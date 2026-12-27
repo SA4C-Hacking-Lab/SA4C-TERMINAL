@@ -14,7 +14,7 @@ if [ -z "$SA4C_MOTD_SHOWN" ]; then
   export SA4C_MOTD_SHOWN=1
   echo "SA4C-TERMINAL - real shell with PTY"
   found=""
-  for d in alpine ubuntu debian kali; do
+  for d in alpine ubuntu debian kali fedora parrot; do
     [ -f "$(dirname "$SA4C_PREFIX")/distro/$d/.sa4c-installed" ] && found="$found $d"
   done
   if [ -n "$found" ]; then

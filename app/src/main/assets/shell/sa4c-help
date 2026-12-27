@@ -1,7 +1,7 @@
 #!/system/bin/sh
 cat <<'EOF'
 SA4C-TERMINAL quick help
-  alpine | ubuntu | debian | kali     enter an installed Linux environment
+  alpine | ubuntu | debian | kali | fedora | parrot     enter an installed Linux environment
   ns                                  quick shortcut to open Kali
   kali --root                         open a PRoot simulated-root session (not Android root)
   sa use <distro>                     choose package target

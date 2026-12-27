@@ -58,7 +58,7 @@ class LinuxInstaller(private val context: Context) {
   }
 
   private val SCRIPTS = listOf(
-    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "ns", "apk", "pkg", "sa", "SA", "apt", "apt-get", "sa4c-api",
+    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "fedora", "parrot", "ns", "apk", "pkg", "sa", "SA", "apt", "apt-get", "sa4c-api",
     "sa4c-torch", "sa4c-share", "sa4c-tasker", "sa4c-html", "sa4c-pkg", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help",
     "sa4c-clipboard-get", "sa4c-clipboard-set", "sa4c-toast", "sa4c-vibrate", "sa4c-battery-status", "sa4c-notification",
     "sa4c-open", "sa4c-open-url", "sa4c-wake-lock", "sa4c-wake-unlock", "sa4c-setup-storage", "sa4c-info",
@@ -176,7 +176,9 @@ class LinuxInstaller(private val context: Context) {
       InstallSafety.restoreBackupIfNeeded(root, backup)
       val wanted = if (distro == Distro.KALI) variant.id else chosenRelease(distro)
       val alreadyCorrect = installedRelease(distro) == wanted
-      if (!alreadyCorrect) {
+      if (!alreadyCorrect && (distro == Distro.FEDORA || distro == Distro.PARROT)) {
+        installImage(distro, arch.debian, wanted, onState, shouldContinue)
+      } else if (!alreadyCorrect) {
         onState(InstallState.Running("Finding latest ${distro.title} release", null))
         val source = resolveSource(distro, arch, variant)
 
@@ -222,6 +224,72 @@ class LinuxInstaller(private val context: Context) {
     }
   }
 
+  /** Fedora and Parrot ship official container images; each layer is checked against its SHA-256 digest. */
+  private fun installImage(distro: Distro, arch: String, wanted: String, onState: (InstallState) -> Unit, shouldContinue: () -> Boolean) {
+    val repo = if (distro == Distro.FEDORA) "library/fedora" else "parrotsec/core"
+    val api = "https://registry-1.docker.io/v2/$repo"
+    val token = org.json.JSONObject(fetchText("https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull")).getString("token")
+    val accept =
+      "application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json," +
+        "application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json"
+
+    fun registry(url: String): HttpURLConnection {
+      var c = URL(url).openConnection() as HttpURLConnection
+      c.connectTimeout = 15_000
+      c.readTimeout = 60_000
+      c.instanceFollowRedirects = false
+      c.setRequestProperty("Authorization", "Bearer $token")
+      c.setRequestProperty("Accept", accept)
+      if (c.responseCode in 300..399) {
+        val next = c.getHeaderField("Location")
+        c.disconnect()
+        c = open(next) // the download server must not receive the registry token
+      }
+      if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode} for $url")
+      return c
+    }
+    fun json(ref: String) = org.json.JSONObject(registry("$api/manifests/$ref").inputStream.bufferedReader().readText())
+
+    var manifest = json("latest")
+    manifest.optJSONArray("manifests")?.let { list ->
+      val platform = if (arch == "armhf") "arm" else arch
+      val entry =
+        (0 until list.length()).map { list.getJSONObject(it) }
+          .firstOrNull { it.optJSONObject("platform")?.optString("architecture") == platform }
+          ?: throw IOException("${distro.title} has no image for $arch.")
+      manifest = json(entry.getString("digest"))
+    }
+
+    val root = rootfsDir(distro)
+    val staging = File(root.parentFile, "${distro.id}.staging")
+    val backup = File(root.parentFile, "${distro.id}.backup")
+    val tarball = File(context.cacheDir, "${distro.id}-layer.tar.gz")
+    staging.deleteRecursively()
+    staging.mkdirs()
+    try {
+      val layers = manifest.getJSONArray("layers")
+      for (n in 0 until layers.length()) {
+        if (!shouldContinue()) throw IOException("Cancelled.")
+        val digest = layers.getJSONObject(n).getString("digest")
+        onState(InstallState.Running("Downloading ${distro.title} (${n + 1}/${layers.length()})", null))
+        registry("$api/blobs/$digest").inputStream.use { input -> tarball.outputStream().use { input.copyTo(it) } }
+        if ("sha256:" + sha256(tarball) != digest) throw IOException("${distro.title} checksum mismatch - download rejected.")
+        onState(InstallState.Running("Unpacking ${distro.title} (${n + 1}/${layers.length()})", null))
+        tarball.inputStream().use {
+          TarGz.extract(it, staging, AndroidFs, 0, { s -> java.util.zip.GZIPInputStream(s, 64 * 1024) }, shouldContinue)
+        }
+      }
+      if (!shouldContinue()) throw IOException("Cancelled.")
+      configureRootfs(distro, staging)
+      File(staging, ".sa4c-installed").writeText("$wanted\n")
+      InstallSafety.replaceDirectoryAtomically(staging, root, backup)
+    } finally {
+      tarball.delete()
+      staging.deleteRecursively()
+      InstallSafety.restoreBackupIfNeeded(root, backup)
+    }
+  }
+
   /** Appends the full stack trace to <prefix>/var/install.log so failures can be diagnosed later. */
   private fun logFailure(distro: Distro, t: Throwable): String? =
     try {
@@ -255,6 +323,7 @@ class LinuxInstaller(private val context: Context) {
           ?: throw IOException("Debian checksum not available.")
         RootfsResolver.debian(arch.debian, hash, suite)
       }
+      Distro.FEDORA, Distro.PARROT -> throw IOException("${distro.title} is installed from its container image.")
       Distro.KALI ->
         RootfsResolver.kaliFromSums(fetchText(RootfsResolver.KALI_BASE + "SHA256SUMS"), arch.debian, variant)
           ?: throw IOException("Kali checksum not found - install stopped.")
@@ -281,7 +350,7 @@ class LinuxInstaller(private val context: Context) {
     } catch (_: Exception) {
       // optional helper
     }
-    if (distro != Distro.ALPINE) {
+    if (distro != Distro.ALPINE && distro != Distro.FEDORA) {
       // apt drops privileges to the _apt user, which proot cannot emulate; run it as root instead.
       write("etc/apt/apt.conf.d/99-sa4c-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
     }

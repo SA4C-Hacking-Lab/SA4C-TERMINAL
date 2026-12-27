@@ -34,7 +34,12 @@ case "$src" in
   *.pl) need perl perl; exec perl "$src" "$@" ;;
   *.lua) need lua5.4 lua54; exec lua5.4 "$src" "$@" ;;
   *.html|*.htm) exec sa4c-html "$src" ;;
-  *.java) kali javac default-jdk 'exec java "$@"' "$@" ;;
+  *.java)
+    if command -v javac >/dev/null 2>&1 || "$np/bin/apt" install -y openjdk-17 >/dev/null 2>&1; then
+      javac -d "$out" "$src" && exec java -cp "$out" "$(basename "$src" .java)" "$@"
+      exit 1
+    fi
+    kali javac default-jdk 'exec java "$@"' "$@" ;;
   *.kt) kali kotlinc "kotlin default-jdk" 'f=$1; shift; kotlinc "$f" -include-runtime -d a.jar && exec java -jar a.jar "$@"' "$@" ;;
   *.cs) kali mcs mono-devel 'f=$1; shift; mcs "$f" -out:a.exe && exec mono a.exe "$@"' "$@" ;;
   *.f90) kali gfortran gfortran 'f=$1; shift; gfortran "$f" -o a && exec ./a "$@"' "$@" ;;
