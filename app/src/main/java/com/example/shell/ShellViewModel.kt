@@ -134,6 +134,9 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         installSa4cExtras()
         setUpNative()
         repairNative()
+        // Finishes (or times out and retries on the next start) before the shell opens, so nothing
+        // installs invisibly in the background while the user is already typing commands.
+        installSmartShell()
       }
       apiBridge =
         ApiBridge(
@@ -143,7 +146,6 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
           .also { it.start() }
       ready = true
       if (sessions.isEmpty()) newSession()
-      withContext(Dispatchers.IO) { installSmartShell() }
     }
   }
 
@@ -218,28 +220,52 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  /** Runs a program of the native runtime without a terminal; its output goes to [logName]. */
-  private fun runNative(logName: String, program: String, vararg args: String): Int {
+  /**
+   * Runs a program of the native runtime without a terminal; its output goes to [logName].
+   * With [timeoutMs] > 0, the process is killed and -1 is returned once that much time has
+   * passed, so a stalled network call cannot hang app startup indefinitely.
+   */
+  private fun runNative(logName: String, program: String, vararg args: String, timeoutMs: Long = 0): Int {
     val prefix = NativeBootstrap.prefix(ShellEnv.filesDir(ctx))
     val pb = ProcessBuilder(listOf(File(prefix, "bin/$program").path) + args)
     pb.environment().clear()
     ShellEnv.build(ctx, native = true).forEach { pb.environment()[it.substringBefore('=')] = it.substringAfter('=') }
     pb.environment()["DEBIAN_FRONTEND"] = "noninteractive"
     pb.redirectErrorStream(true).redirectOutput(File(ShellEnv.filesDir(ctx), logName))
-    return pb.start().waitFor()
+    val process = pb.start()
+    if (timeoutMs <= 0) return process.waitFor()
+    if (!process.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+      process.destroyForcibly()
+      return -1
+    }
+    return process.exitValue()
   }
 
   private fun smartShellConfig() = File(NativeBootstrap.prefix(ShellEnv.filesDir(ctx)), "etc/sa4c.zshrc")
 
-  /** Installs zsh with suggestions and highlighting once, in the background. Retried on the next start. */
+  /**
+   * Installs zsh with suggestions and highlighting, before the shell opens. Bounded by a timeout
+   * so a slow or missing connection cannot delay startup for long; if it does not finish in time,
+   * nothing is installed and the same attempt is retried the next time the app starts.
+   */
   private suspend fun installSmartShell() {
     if (!nativeReady || smartShellConfig().exists()) return
+    withContext(Dispatchers.Main) {
+      if (_installState.value !is InstallState.Failed) {
+        _installState.value = InstallState.Running("Setting up smart shell", null)
+      }
+    }
     val installed =
       runCatching {
-        runNative("smart-shell.log", "apt-get", "update")
-        runNative("smart-shell.log", "apt-get", "install", "-y", "sa4c-zsh") == 0
+        runNative("smart-shell.log", "apt-get", "update", timeoutMs = 45_000) == 0 &&
+          runNative("smart-shell.log", "apt-get", "install", "-y", "sa4c-zsh", timeoutMs = 60_000) == 0
       }.getOrDefault(false)
-    if (installed) withContext(Dispatchers.Main) { notice = "Smart shell is ready. Open a new tab (+) to use it." }
+    withContext(Dispatchers.Main) {
+      if (_installState.value.let { it is InstallState.Running && it.step == "Setting up smart shell" }) {
+        _installState.value = InstallState.Idle
+      }
+      if (installed) notice = "Smart shell is ready."
+    }
   }
 
   /** zsh once it is installed, unless the user created ~/.sa4c/use-bash. */

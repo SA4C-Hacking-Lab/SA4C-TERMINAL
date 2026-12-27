@@ -44,6 +44,9 @@ object AppUpdater {
   private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 15_000
     readTimeout = 30_000
+    // Same fix as AppStore.open(): Android's default User-Agent gets a silent 403 from GitHub.
+    setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; SA4C-Terminal)")
+    setRequestProperty("Accept", "application/vnd.github+json")
   }
 
   /** Silent install on rooted phones. Returns false when root is not available. */

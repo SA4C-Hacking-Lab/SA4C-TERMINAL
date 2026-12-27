@@ -103,5 +103,9 @@ object AppStore {
   private fun open(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 7_000
     readTimeout = 30_000
+    // Android's default HttpURLConnection User-Agent ("Dalvik/...") is blocked by GitHub's edge
+    // with a silent 403; a browser-like one is accepted. This is why the catalog used to never load.
+    setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; SA4C-Terminal)")
+    setRequestProperty("Accept", "application/vnd.github+json")
   }
 }
