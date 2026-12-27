@@ -71,6 +71,7 @@ private fun draw(canvas: android.graphics.Canvas, nodes: List<NmapNode>, at: Lis
 internal fun NmapTopology(hosts: List<NmapHost>, bangla: Boolean, selected: String, onSelect: (String) -> Unit) {
   val context = LocalContext.current
   val unit = LocalDensity.current.density
+  var turn by rememberSaveable { mutableStateOf(0f) }
   var centre by rememberSaveable { mutableStateOf("") }
   val nodes = remember(hosts, centre) { recenter(topology(hosts), centre) }
   val moves = remember(hosts, centre) { mutableStateMapOf<String, Pair<Float, Float>>() }
@@ -78,7 +79,6 @@ internal fun NmapTopology(hosts: List<NmapHost>, bangla: Boolean, selected: Stri
   var drag by rememberSaveable { mutableStateOf(false) }
   fun at(w: Float, h: Float) = positions(nodes, w, h, turn.toDouble(), moves, fish, selected)
   var zoom by rememberSaveable { mutableStateOf(1f) }
-  var turn by rememberSaveable { mutableStateOf(0f) }
   var message by remember { mutableStateOf("") }
   val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
     if (uri != null) runCatching {
