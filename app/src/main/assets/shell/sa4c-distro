@@ -28,6 +28,16 @@ if [ -f "$ROOTFS/etc/group" ] && ! grep -q '^sa4c:' "$ROOTFS/etc/group"; then
   printf 'sa4c:x:10000:\n' >> "$ROOTFS/etc/group"
 fi
 chmod 0777 "$ROOTFS/home/sa4c" "$ROOTFS/tmp" 2>/dev/null || true
+# The "sa4c" account was added by hand, so it has no startup files: without them a login shell
+# never reads ~/.bashrc and aliases are lost in every new tab.
+for h in "$ROOTFS/home/sa4c" "$ROOTFS/root"; do
+  if [ ! -e "$h/.bashrc" ]; then
+    cp "$ROOTFS/etc/skel/.bashrc" "$h/.bashrc" 2>/dev/null || : > "$h/.bashrc"
+  fi
+  if [ ! -e "$h/.profile" ] && [ ! -e "$h/.bash_profile" ] && [ ! -e "$h/.bash_login" ]; then
+    echo 'if [ -n "$BASH_VERSION" ] && [ -f ~/.bashrc ]; then . ~/.bashrc; fi' > "$h/.profile"
+  fi
+done
 # Some Android kernels/seccomp policies kill proot's seccomp accelerator, so it is off by default.
 # Set SA4C_PROOT_FAST=1 to try the faster mode.
 [ -n "$SA4C_PROOT_FAST" ] || export PROOT_NO_SECCOMP=1

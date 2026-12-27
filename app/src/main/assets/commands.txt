@@ -1,3 +1,24 @@
+# SA4C|Run code (all languages)
+nano hello.c|Step 1: write your code, then save with Ctrl+O and exit with Ctrl+X
+run hello.py|Python: runs natively
+run hello.sh|Bash: runs natively
+run hello.js|JavaScript: runs natively
+run hello.c|C: runs natively
+run hello.cpp|C++: runs natively
+run hello.rs|Rust: runs natively
+run hello.go|Go: runs natively
+run hello.php|PHP: runs natively
+run hello.rb|Ruby: runs natively
+run hello.pl|Perl: runs natively
+run hello.lua|Lua: runs natively
+run index.html|HTML: runs natively
+run Main.java|Java: runs in Kali (install Kali first; file must be in home)
+run hello.kt|Kotlin: runs in Kali (install Kali first; file must be in home)
+run hello.cs|C#: runs in Kali (install Kali first; file must be in home)
+run hello.f90|Fortran: runs in Kali (install Kali first; file must be in home)
+run hello.hs|Haskell: runs in Kali (install Kali first; file must be in home)
+run hello.r|R: runs in Kali (install Kali first; file must be in home)
+run hello.pas|Pascal: runs in Kali (install Kali first; file must be in home)
 # SA4C|Package manager (sa)
 sa update|Refresh the package lists
 sa upgrade|Upgrade installed packages

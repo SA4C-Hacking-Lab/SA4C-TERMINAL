@@ -1,0 +1,38 @@
+#!/system/bin/sh
+# sa4c-quick <action>: one-tap setups from the Quick Actions menu.
+[ "$1" = storage ] && exec sa4c-setup-storage
+np="$(dirname "$SA4C_PREFIX")/usr"
+[ -x "$np/bin/apt" ] || { echo "Native packages are not ready on this phone."; exit 1; }
+PATH="$np/bin:$PATH"; export PATH
+
+fail() { echo "ব্যর্থ হয়েছে। ইন্টারনেট দেখে আবার চেষ্টা করুন।"; exit 1; }
+need() { # need <command> <package>...
+  [ -x "$np/bin/$1" ] && return 0
+  shift
+  "$np/bin/apt" update && "$np/bin/apt" install -y "$@" || fail
+}
+venv() {
+  need python python
+  [ -x "$HOME/venv/bin/pip" ] || python -m venv "$HOME/venv" || fail
+  grep -q "alias vma=" "$HOME/.bashrc" 2>/dev/null ||
+    printf '\n%s\n' "alias vma='. ~/venv/bin/activate'" >> "$HOME/.bashrc"
+  grep -q "alias vmd=" "$HOME/.bashrc" 2>/dev/null ||
+    printf '%s\n' "alias vmd='deactivate'" >> "$HOME/.bashrc"
+}
+
+case "$1" in
+  py-venv) venv
+    echo "তৈরি হয়েছে। এই ট্যাবে venv চালু আছে। অন্য ট্যাবে: vma, বন্ধ করতে: vmd"
+    . "$HOME/venv/bin/activate"; exec "${SHELL:-$np/bin/bash}" -i ;;
+  py-pip) venv
+    printf 'প্যাকেজের নাম লিখুন: '; read -r pkg
+    [ -n "$pkg" ] && { "$HOME/venv/bin/pip" install $pkg || fail; }
+    . "$HOME/venv/bin/activate"; exec "${SHELL:-$np/bin/bash}" -i ;;
+  node) need node nodejs-lts; node -v ;;
+  git) need git git; git --version ;;
+  c) need clang clang; need make make; clang --version ;;
+  ssh) need ssh openssh; echo "Ready: ssh user@host" ;;
+  update) apt update && apt upgrade -y || fail ;;
+  clean) apt clean && echo "Cache cleared." ;;
+  *) echo "Unknown action: $1" >&2; exit 2 ;;
+esac

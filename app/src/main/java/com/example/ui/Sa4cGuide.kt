@@ -80,6 +80,11 @@ fun CommandGuideDialog(onClose: () -> Unit) {
   val context = LocalContext.current
   val clipboard = LocalClipboardManager.current
   val lines = remember { context.assets.open("commands.txt").bufferedReader().readLines().filter { it.isNotBlank() } }
+  val bangla = remember {
+    context.assets.open("commands_bn.txt").bufferedReader().readLines().filter { '|' in it }
+      .associate { it.substringBefore('|') to it.substringAfter('|') }
+  }
+  var useBangla by remember { mutableStateOf(true) }
   var tab by remember { mutableStateOf("SA4C") }
   var query by remember { mutableStateOf("") }
   val shown = remember(tab, query) {
@@ -91,16 +96,18 @@ fun CommandGuideDialog(onClose: () -> Unit) {
   }
   FullDialog("Command Guide", onClose) {
     Row { listOf("SA4C", "Linux/Kali").forEach { name -> FilterChip(tab == name, { tab = name }, { Text(name) }, Modifier.padding(end = 8.dp)) } }
+    LanguageChips(useBangla) { useBangla = it }
     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search commands") }, singleLine = true)
     LazyColumn {
       items(shown) { l ->
-        if (l.startsWith("# ")) Text(l.substringAfter('|'), color = Color(0xFFFDE047), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
+        if (l.startsWith("# ")) Text(l.substringAfter('|').let { if (useBangla) bangla[it] ?: it else it }, color = Color(0xFFFDE047), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp))
         else Column(Modifier.fillMaxWidth().clickable {
           clipboard.setText(AnnotatedString(l.substringBefore('|').replace('¦', '|')))
           Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
         }.padding(vertical = 6.dp)) {
           Text(l.substringBefore('|').replace('¦', '|'), color = Color(0xFF67E8F9), fontFamily = FontFamily.Monospace)
-          Text(l.substringAfter('|'), color = Color.White, fontSize = 13.sp)
+          val english = l.substringAfter('|')
+          Text(if (useBangla) bangla[l.substringBefore('|')] ?: english else english, color = Color.White, fontSize = 13.sp)
         }
       }
     }

@@ -1,0 +1,82 @@
+Run code (all languages)|কোড চালানো (সব ভাষা)
+nano hello.c|ধাপ ১: কোড লিখুন, Ctrl+O দিয়ে সেভ করে Ctrl+X দিয়ে বের হন
+run hello.py|Python: সরাসরি (নেটিভে) চলে
+run hello.sh|Bash: সরাসরি (নেটিভে) চলে
+run hello.js|JavaScript: সরাসরি (নেটিভে) চলে
+run hello.c|C: সরাসরি (নেটিভে) চলে
+run hello.cpp|C++: সরাসরি (নেটিভে) চলে
+run hello.rs|Rust: সরাসরি (নেটিভে) চলে
+run hello.go|Go: সরাসরি (নেটিভে) চলে
+run hello.php|PHP: সরাসরি (নেটিভে) চলে
+run hello.rb|Ruby: সরাসরি (নেটিভে) চলে
+run hello.pl|Perl: সরাসরি (নেটিভে) চলে
+run hello.lua|Lua: সরাসরি (নেটিভে) চলে
+run index.html|HTML: সরাসরি (নেটিভে) চলে
+run Main.java|Java: Kali-তে চলে (আগে Kali ইনস্টল করুন; ফাইল home ফোল্ডারে রাখুন)
+run hello.kt|Kotlin: Kali-তে চলে (আগে Kali ইনস্টল করুন; ফাইল home ফোল্ডারে রাখুন)
+run hello.cs|C#: Kali-তে চলে (আগে Kali ইনস্টল করুন; ফাইল home ফোল্ডারে রাখুন)
+run hello.f90|Fortran: Kali-তে চলে (আগে Kali ইনস্টল করুন; ফাইল home ফোল্ডারে রাখুন)
+run hello.hs|Haskell: Kali-তে চলে (আগে Kali ইনস্টল করুন; ফাইল home ফোল্ডারে রাখুন)
+run hello.r|R: Kali-তে চলে (আগে Kali ইনস্টল করুন; ফাইল home ফোল্ডারে রাখুন)
+run hello.pas|Pascal: Kali-তে চলে (আগে Kali ইনস্টল করুন; ফাইল home ফোল্ডারে রাখুন)
+Package manager (sa)|প্যাকেজ ম্যানেজার (sa)
+sa update|প্যাকেজ তালিকা হালনাগাদ করে
+sa upgrade|ইনস্টল করা প্যাকেজ আপগ্রেড করে
+sa full-upgrade|আপগ্রেড করে, দরকার হলে প্যাকেজ যোগ বা বাদ দেয়
+sa install sa4c-suite|প্যাকেজ ইনস্টল করে (এখানে সব SA4C টুল)
+sa install sa4c-editor|SA Editor ইনস্টল করে
+sa remove sa4c-editor|প্যাকেজ মুছে দেয়
+sa purge sa4c-editor|প্যাকেজ ও তার সেটিংস মুছে দেয়
+sa search json|প্যাকেজ খোঁজে
+sa info sa4c-editor|প্যাকেজের বিস্তারিত দেখায়
+sa list --all|সব প্যাকেজের তালিকা
+sa list-installed|ইনস্টল করা প্যাকেজের তালিকা
+sa files sa4c-editor|প্যাকেজের ফাইলগুলো দেখায়
+sa which sae|কমান্ডটি কোন প্যাকেজের তা বের করে
+sa deps sa4c-suite|প্যাকেজটি কিসের ওপর নির্ভর করে
+sa rdeps python|কোন কোন প্যাকেজ এর ওপর নির্ভর করে
+sa clean|ডাউনলোড ক্যাশ মুছে দেয়
+sa history 20|সাম্প্রতিক প্যাকেজ কাজের ইতিহাস
+sa snapshot create before-change|ইনস্টল করা প্যাকেজের তালিকা সংরক্ষণ করে
+sa snapshot list|স্ন্যাপশটের তালিকা
+sa snapshot rollback before-change|আগের স্ন্যাপশটে ফিরে যায়
+sa rollback|শেষ পরিবর্তন বাতিল করে
+sa lock create sa.lock|পরিবেশের লক ফাইল তৈরি করে
+sa lock apply sa.lock|লক ফাইল থেকে পরিবেশ আবার তৈরি করে
+sa verify|ইনস্টল করা ফাইল যাচাই করে
+sa profile list|তৈরি করা পরিবেশগুলোর তালিকা
+sa profile show python|প্রোফাইলের প্যাকেজ দেখায়
+sa profile install python|প্রোফাইল ইনস্টল করে
+sa mirrors list|ডাউনলোড মিররের তালিকা
+sa mirrors test|মিররগুলো পরীক্ষা করে
+sa mirrors fastest|সবচেয়ে দ্রুত মিরর বেছে নেয়
+sa doctor --fix|সাধারণ সমস্যা খুঁজে ঠিক করে
+sa self-update|sa নিজেকে আপডেট করে
+sa edit notes.txt|SA Editor খোলে
+sa ask "how do I unzip a file?"|AI সহায়ক
+Basic Navigation & Session|প্রাথমিক নেভিগেশন ও সেশন
+pwd|বর্তমান ফোল্ডারের পুরো পথ দেখায়
+date|তারিখ, সময় ও টাইম-জোন দেখায়
+whoami|কোন ব্যবহারকারী হিসেবে আছেন তা দেখায়
+clear|স্ক্রিন পরিষ্কার করে; কোনো ফাইল বা ইতিহাস মোছে না
+ls -la|লুকানো ফাইলসহ বিস্তারিত তালিকা দেখায়
+who|কারা লগইন করে আছে দেখায়
+w|লগইন করা ব্যবহারকারী কী করছে ও সিস্টেমের লোড দেখায়
+history|আগে চালানো কমান্ডগুলো দেখায়
+Files & Directories|ফাইল ও ফোল্ডার
+touch notes.txt|খালি ফাইল তৈরি করে, থাকলে সময় হালনাগাদ করে
+cp notes.txt notes-backup.txt|ফাইল কপি করে; ফোল্ডারের জন্য -r দিন
+mv notes.txt archive.txt|ফাইল বা ফোল্ডার সরায় অথবা নাম বদলায়
+rm old-notes.txt|ফাইল মুছে দেয়; ফেরত আনা যায় না, তাই আগে পথ দেখে নিন
+mkdir projects|ফোল্ডার তৈরি করে; -p দিলে ওপরের ফোল্ডারও তৈরি হয়
+rmdir empty-folder|খালি ফোল্ডার মুছে দেয়
+cd /etc|অন্য ফোল্ডারে যায়
+file report.pdf|ফাইলের ধরন জানায়
+stat notes.txt|ফাইলের বিস্তারিত তথ্য দেখায়
+ln -s /var/log system-logs|শর্টকাট (symbolic link) তৈরি করে
+basename /home/paul/docs/report.txt|পথ থেকে শুধু ফাইলের নাম দেখায়
+dirname /home/paul/docs/report.txt|পথ থেকে শুধু ফোল্ডারের অংশ দেখায়
+du -sh Documents|ফোল্ডারটি কত জায়গা নিয়েছে দেখায়
+df -h|ডিস্কে খালি জায়গা দেখায়
+tree -L 2 projects|ফোল্ডারের গঠন গাছের মতো দেখায়
+readlink -f ./notes.txt|ফাইলের আসল পূর্ণ পথ দেখায়

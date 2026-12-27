@@ -97,6 +97,7 @@ public final class TerminalRenderer {
             boolean lastRunShaped = false;
             int currentCharIndex = 0;
             float measuredWidthForRun = 0.f;
+            int shapedCursorWidth = 0;
 
             for (int column = 0; column < columns; ) {
                 final char charAtIndex = line[currentCharIndex];
@@ -124,7 +125,7 @@ public final class TerminalRenderer {
                     continue;
                 }
                 final int codePointWcWidth = WcWidth.width(codePoint);
-                final boolean insideCursor = (cursorX == column || (codePointWcWidth == 2 && cursorX == column + 1));
+                final boolean atCursor = (cursorX == column || (codePointWcWidth == 2 && cursorX == column + 1));
                 final boolean insideSelection = column >= selx1 && column <= selx2;
 
                 // Check if the measured text width for this code point is not the same as that expected by wcwidth().
@@ -136,6 +137,9 @@ public final class TerminalRenderer {
                 final boolean fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - codePointWcWidth) > 0.01;
                 // Indic scripts and emoji must reach the text shaper as one piece, or vowel signs and joins break.
                 final boolean shaped = needsShaping(codePoint);
+                // Never cut a shaped word at the cursor; the cursor is painted over it afterwards.
+                final boolean insideCursor = atCursor && !shaped;
+                if (atCursor && shaped) shapedCursorWidth = codePointWcWidth;
                 final boolean splitForWidth = (fontWidthMismatch || lastRunFontWidthMismatch) && !(shaped && lastRunShaped);
 
                 if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || splitForWidth || shaped != lastRunShaped) {
@@ -181,6 +185,15 @@ public final class TerminalRenderer {
             }
             drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
                 measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection);
+
+            if (shapedCursorWidth > 0) {
+                mTextPaint.setColor((palette[TextStyle.COLOR_INDEX_CURSOR] & 0x00ffffff) | 0x66000000);
+                float x = cursorX * mFontWidth;
+                float w = cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BAR ? mFontWidth / 4.f : mFontWidth;
+                float h = mFontLineSpacingAndAscent - mFontAscent;
+                if (cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_UNDERLINE) h /= 4.f;
+                canvas.drawRect(x, heightOffset - h, x + w, heightOffset, mTextPaint);
+            }
         }
     }
 

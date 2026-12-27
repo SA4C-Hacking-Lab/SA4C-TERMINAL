@@ -171,6 +171,8 @@ fun Sa4cMenu(
   var dialog by remember { mutableStateOf<String?>(null) }
   var chooser by remember { mutableStateOf<String?>(null) }
 
+  var info by remember { mutableStateOf<SecurityTool?>(null) }
+
   fun run(tool: SecurityTool) {
     if (tool.needsKali && Distro.KALI !in shellVm.installedDistros) {
       Toast.makeText(context, "${tool.title} needs Kali Linux. Pick a version; tap ${tool.title} again when it is installed.", Toast.LENGTH_LONG).show()
@@ -186,14 +188,15 @@ fun Sa4cMenu(
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     SectionTitle("⭐  BlackHat EL Tools", Purple)
-    ToolRow(cliTools, Purple, ::run)
+    ToolRow(cliTools, Purple) { info = it }
     MenuButton("🕵  BlackHat OSINT Suite", Cyan) { onNavigate(ROUTE_BLACKHAT) }
     MenuButton("🧰  SA4C Tools (by sector)", Orange) { dialog = "sa4ctools" }
     MenuButton("📖  Command Guide: SA4C ও Linux/Kali", Cyan) { dialog = "guide" }
+    QuickActions { shellVm.runInNewTab("sa4c-quick $it"); onTerminal() }
     InstalledLinux(shellVm, onOpen = { shellVm.runInNewTab(it.id); onTerminal() })
     MenuButton("🐧  Install Linux (optional): Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }
     SectionTitle("🖥  GUI Tools & Utilities", Green)
-    ToolRow(guiTools, Blue, ::run)
+    ToolRow(guiTools, Blue) { info = it }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       MenuButton("📦 Packages", Blue, Modifier.weight(1f)) { onNavigate(ROUTE_PACKAGES) }
       MenuButton("🖥 Desktop", Green, Modifier.weight(1f)) { onNavigate(ROUTE_DESKTOP) }
@@ -218,6 +221,10 @@ fun Sa4cMenu(
     }
     MenuButton(">_  Back to Terminal (Hide Menu)", Purple, onClick = onTerminal)
     Text("Use security tools only on systems you own or are allowed to test.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+  }
+
+  info?.let { tool ->
+    ToolInfoDialog(tool.id, tool.title, onClose = { info = null }) { info = null; run(tool) }
   }
 
   chooser?.let { which ->

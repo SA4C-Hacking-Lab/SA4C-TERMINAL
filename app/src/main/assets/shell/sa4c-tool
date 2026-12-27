@@ -69,18 +69,19 @@ case "$name" in
     exit 0 ;;
 esac
 
-# The window and root tools are only available inside Kali (optional).
+# These five run inside Kali. Their windows will be added to the Desktop page later;
+# for now a tap opens a Kali terminal with the tool ready.
 note=""
 case "$name" in
-  wireshark) pkg=wireshark; cmd=tshark; example="tshark -r capture.pcap"
-    note="Live capture needs root. The window version runs from the Desktop page." ;;
-  burpsuite) pkg=burpsuite; cmd=burpsuite; example="burpsuite"
-    note="Burp Suite is a window program: open the Desktop page first." ;;
-  metasploit) pkg=metasploit-framework; cmd=msfconsole; example="msfconsole" ;;
-  aircrack) pkg=aircrack-ng; cmd=aircrack-ng; example="aircrack-ng capture.cap"
+  wireshark) pkgs="wireshark tshark"; check="command -v wireshark && command -v tshark"; example="tshark -r capture.pcap"
+    note="Live capture needs real root; capture files can be analysed." ;;
+  burpsuite) pkgs="burpsuite"; check="command -v burpsuite"; example="burpsuite"
+    note="Burp Suite is a window program: it needs the Desktop page." ;;
+  metasploit) pkgs="metasploit-framework"; check="command -v msfconsole"; example="msfconsole" ;;
+  aircrack) pkgs="aircrack-ng"; check="command -v aircrack-ng"; example="aircrack-ng capture.cap"
     note="Monitor mode does not work on an unrooted phone; only capture files can be analysed." ;;
-  ettercap) pkg=ettercap-text-only; cmd=ettercap; example="ettercap -T -r capture.pcap"
-    note="Live sniffing needs root; an unrooted phone can only read capture files." ;;
+  ettercap) pkgs="ettercap-graphical"; check="command -v ettercap && dpkg -s ettercap-graphical"; example="ettercap -T -r capture.pcap"
+    note="Live sniffing needs real root; capture files can be read." ;;
   *) echo "Unknown tool: $name" >&2; exit 2 ;;
 esac
 
@@ -89,4 +90,4 @@ if [ ! -f "$files/distro/kali/.sa4c-installed" ]; then
   exit 1
 fi
 [ -n "$note" ] && echo "Note: $note"
-exec sa4c-distro --root kali /bin/sh -c "command -v $cmd >/dev/null 2>&1 || { apt-get update && apt-get install -y $pkg; }; echo; echo \"Example: $example\"; exec /bin/bash -l"
+exec sa4c-distro --root kali /bin/sh -c "if ! { $check; } >/dev/null 2>&1; then echo 'Setting up $name in Kali (first time only)...'; export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y $pkgs || echo 'Setup failed. Check the internet and tap the tool again.'; fi; echo; echo 'Example: $example'; exec /bin/bash -l"

@@ -247,7 +247,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     val zsh = File(NativeBootstrap.prefix(ShellEnv.filesDir(ctx)), "bin/zsh")
     if (!zsh.canExecute() || !smartShellConfig().exists() || File(installer.homeDir, ".sa4c/use-bash").exists()) return null
     val rc = File(installer.homeDir, ".zshrc")
-    if (!rc.exists()) rc.writeText("source ${smartShellConfig().path}\n$BANNER_HOOK# Your own settings go below this line.\n")
+    if (!rc.exists()) rc.writeText("source ${smartShellConfig().path}\n$BANNER_HOOK$ZSH_ALIAS_HOOK# Your own settings go below this line.\n")
     return zsh
   }
 
@@ -255,7 +255,7 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
   private fun installSa4cExtras() {
     runCatching {
       val bin = File(ShellEnv.filesDir(ctx), "sa4c/bin").apply { mkdirs() }
-      for (name in listOf("menu", "sa4c-tool")) {
+      for (name in listOf("menu", "sa4c-tool", "sa4c-quick", "run")) {
         val target = File(bin, name)
         ctx.assets.open("shell/$name").use { input -> target.outputStream().use { input.copyTo(it) } }
         target.setExecutable(true, false)
@@ -272,6 +272,13 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         if (name == ".zshrc" && !rc.exists()) continue
         if (!rc.exists() || BANNER_HOOK !in rc.readText()) rc.appendText("\n$BANNER_HOOK")
       }
+      // A login bash reads only the profile files, so they must load ~/.bashrc (aliases such as vma).
+      for (name in listOf(".profile", ".bash_profile", ".bash_login")) {
+        val rc = File(installer.homeDir, name)
+        if (rc.exists() && BASHRC_HOOK !in rc.readText()) rc.appendText("\n$BASHRC_HOOK")
+      }
+      val zshrc = File(installer.homeDir, ".zshrc")
+      if (zshrc.exists() && ZSH_ALIAS_HOOK !in zshrc.readText()) zshrc.appendText("\n$ZSH_ALIAS_HOOK")
     }.onFailure { Log.w(TAG, "Could not install the SA4C extras", it) }
   }
 
@@ -691,5 +698,10 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     private const val TAG = "SA4C-Shell"
     private const val MAX_SPLIT_COLUMNS = 3
     private const val BANNER_HOOK = "[ -f ~/.sa4c/banner.sh ] && . ~/.sa4c/banner.sh\n"
+    private const val BASHRC_HOOK =
+      "if [ -n \"\$BASH_VERSION\" ] && [ -z \"\$SA4C_RC\" ] && [ -f ~/.bashrc ]; then SA4C_RC=1; . ~/.bashrc; unset SA4C_RC; fi\n"
+    /** zsh cannot source a bash rc file safely, so only its one-line aliases are taken over. */
+    private const val ZSH_ALIAS_HOOK =
+      "eval \"\$(cat ~/.bashrc ~/.bash_aliases 2>/dev/null | grep -E '^[[:space:]]*alias ')\"\n"
   }
 }

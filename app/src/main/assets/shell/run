@@ -1,0 +1,45 @@
+#!/system/bin/sh
+# run <file> [args...]: compile and run one source file; missing tools are installed first.
+[ -f "$1" ] || { echo "ব্যবহার / Usage: run <file> [args]"; exit 2; }
+files="$(dirname "$SA4C_PREFIX")"; np="$files/usr"
+PATH="$np/bin:$PATH"; export PATH
+src="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"; shift
+out="$HOME/.sa4c/build"; mkdir -p "$out"
+
+need() { # need <command> <package>
+  command -v "$1" >/dev/null 2>&1 && return 0
+  echo "$2 ইনস্টল হচ্ছে / installing..."
+  "$np/bin/apt" update && "$np/bin/apt" install -y "$2" || exit 1
+}
+kali() { # kali <command> <package> <shell script; $1 is the source file>
+  [ -f "$files/distro/kali/.sa4c-installed" ] || { echo "এই ভাষার জন্য Kali লাগবে: MENU > Install Linux / This language needs Kali."; exit 1; }
+  case "$src" in
+    "$HOME"/*) k="/sa4c-home/${src#"$HOME"/}" ;;
+    *) echo "ফাইলটি home ফোল্ডারে রাখুন / Keep the file inside your home folder."; exit 1 ;;
+  esac
+  c="$1"; p="$2"; s="$3"; shift 3
+  exec sa4c-distro --root kali /bin/sh -c "command -v $c >/dev/null 2>&1 || { apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $p || exit 1; }; d=\$(mktemp -d); cd \"\$d\"; $s" sa4c-run "$k" "$@"
+}
+
+case "$src" in
+  *.py) need python python; exec python "$src" "$@" ;;
+  *.sh) exec "$np/bin/bash" "$src" "$@" ;;
+  *.js) need node nodejs-lts; exec node "$src" "$@" ;;
+  *.c) need clang clang; clang "$src" -o "$out/a" -lm && exec "$out/a" "$@" ;;
+  *.cpp|*.cc) need clang++ clang; clang++ "$src" -o "$out/a" && exec "$out/a" "$@" ;;
+  *.rs) need rustc rust; rustc "$src" -o "$out/a" && exec "$out/a" "$@" ;;
+  *.go) need go golang; exec go run "$src" "$@" ;;
+  *.php) need php php; exec php "$src" "$@" ;;
+  *.rb) need ruby ruby; exec ruby "$src" "$@" ;;
+  *.pl) need perl perl; exec perl "$src" "$@" ;;
+  *.lua) need lua5.4 lua54; exec lua5.4 "$src" "$@" ;;
+  *.html|*.htm) exec sa4c-html "$src" ;;
+  *.java) kali javac default-jdk 'exec java "$@"' "$@" ;;
+  *.kt) kali kotlinc "kotlin default-jdk" 'f=$1; shift; kotlinc "$f" -include-runtime -d a.jar && exec java -jar a.jar "$@"' "$@" ;;
+  *.cs) kali mcs mono-devel 'f=$1; shift; mcs "$f" -out:a.exe && exec mono a.exe "$@"' "$@" ;;
+  *.f90) kali gfortran gfortran 'f=$1; shift; gfortran "$f" -o a && exec ./a "$@"' "$@" ;;
+  *.hs) kali runghc ghc 'exec runghc "$@"' "$@" ;;
+  *.r|*.R) kali Rscript r-base-core 'exec Rscript "$@"' "$@" ;;
+  *.pas) kali fpc fpc 'f=$1; shift; fpc -o"$PWD/a" -FE"$PWD" "$f" && exec ./a "$@"' "$@" ;;
+  *) echo "এই ফাইল টাইপ এখনো সমর্থিত নয় / Unsupported file type."; exit 2 ;;
+esac
