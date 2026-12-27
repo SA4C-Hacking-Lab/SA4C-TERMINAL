@@ -25,7 +25,11 @@ object ShellEnv {
       "HOME=$home", "PREFIX=$prefix", "SA4C_PREFIX=$sa4c", "TMPDIR=$tmp",
       "PROOT_TMP_DIR=$tmp", "PROOT_NO_SECCOMP=1",
       "PATH=$sa4c/api:$sa4c/bin:$nativeBin$system",
-      "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
+      "TERM=xterm-256color", "COLORTERM=truecolor",
+      // C.UTF-8 needs no locale-gen and is always present on modern glibc, unlike en_US.UTF-8
+      // which was unset here before: without it generated, wcwidth() misjudges Bangla combining
+      // marks (vowel signs, hasanta) and ZWJ emoji as unprintable and the shell echoes them as <hex>.
+      "LANG=C.UTF-8", "LC_ALL=C.UTF-8",
       "SHELL=" + if (native) "$prefix/bin/bash" else "/system/bin/sh",
       "ENV=$home/.mkshrc", "USER=sa4c",
     )

@@ -338,6 +338,30 @@ class LinuxInstaller(private val context: Context) {
     }
     write("etc/resolv.conf", "nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
     write("etc/hosts", "127.0.0.1 localhost\n::1 localhost\n")
+    if (distro != Distro.ALPINE) {
+      // Belt-and-suspenders: force the same locale even if a distro's own profile scripts set LANG.
+      write("etc/environment", "LANG=C.UTF-8\nLC_ALL=C.UTF-8\n")
+      write("etc/default/locale", "LANG=\"C.UTF-8\"\nLC_ALL=\"C.UTF-8\"\n")
+    }
+    if (distro == Distro.KALI || distro == Distro.PARROT) {
+      // Stock minimal Kali/Parrot images ship zsh with no completion system initialized and no
+      // LS_COLORS, so `ls`/`cd` show no folder-vs-file colors and Tab does not complete names.
+      val zshSnippet = """
+
+        # --- SA4C: enable tab-completion and colored ls/completion menus ---
+        autoload -Uz compinit && compinit -u
+        zstyle ':completion:*' menu select
+        zstyle ':completion:*' list-colors "${'$'}{(s.:.)LS_COLORS}"
+        eval "${'$'}(dircolors -b 2>/dev/null)"
+        alias ls='ls --color=auto'
+        # ---------------------------------------------------------------
+      """.trimIndent() + "
+"
+      val skel = File(root, "etc/skel/.zshrc")
+      skel.parentFile?.mkdirs()
+      if (!skel.exists() || "SA4C: enable tab-completion" !in skel.readText()) skel.appendText("
+$zshSnippet")
+    }
     File(root, "root").mkdirs()
     File(root, "sa4c-home").mkdirs()
     File(root, "tmp").mkdirs()
