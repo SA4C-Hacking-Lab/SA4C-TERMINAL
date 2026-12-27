@@ -188,7 +188,7 @@ fun Sa4cMenu(
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     SectionTitle("⭐  BlackHat EL Tools", Purple)
-    ToolRow(cliTools, Purple) { info = it }
+    ToolRow(cliTools, Purple) { if (it.id == "nmap") onNavigate(ROUTE_NMAP) else info = it }
     MenuButton("🕵  BlackHat OSINT Suite", Cyan) { onNavigate(ROUTE_BLACKHAT) }
     MenuButton("🧰  SA4C Tools (by sector)", Orange) { dialog = "sa4ctools" }
     MenuButton("📖  Command Guide: SA4C ও Linux/Kali", Cyan) { dialog = "guide" }

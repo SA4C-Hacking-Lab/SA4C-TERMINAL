@@ -55,6 +55,7 @@ import com.example.R
 import com.example.shell.ShellViewModel
 import com.example.ui.screens.EnvironmentManagerScreen
 import com.example.ui.screens.DesktopScreen
+import com.example.ui.screens.NmapScreen
 import com.example.ui.screens.RealPackagesScreen
 import com.example.ui.screens.ShellScreen
 import com.example.ui.screens.PermissionCenterScreen
@@ -65,6 +66,7 @@ import com.example.viewmodel.Sa4cViewModel
 const val ROUTE_DESKTOP = "desktop"
 const val ROUTE_SHELL = "shell"
 const val ROUTE_PACKAGES = "packages"
+const val ROUTE_NMAP = "nmap"
 const val ROUTE_WORKSPACE = "workspace"
 const val ROUTE_PERMISSIONS = "permissions"
 const val ROUTE_ENVIRONMENTS = "environments"
@@ -156,6 +158,9 @@ fun Sa4cApp(
                 // Activity scope keeps the scan results when the page is closed and opened again.
                 val owner = LocalContext.current as ComponentActivity
                 MultiOsintApp(viewModel = viewModel<OsintViewModel>(owner))
+              }
+              composable(ROUTE_NMAP) {
+                NmapScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
               }
               composable(ROUTE_PERMISSIONS) { PermissionCenterScreen() }
               composable(ROUTE_ENVIRONMENTS) {
