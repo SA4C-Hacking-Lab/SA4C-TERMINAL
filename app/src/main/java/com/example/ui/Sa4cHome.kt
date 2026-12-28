@@ -172,6 +172,7 @@ fun Sa4cMenu(
   var chooser by remember { mutableStateOf<String?>(null) }
 
   var info by remember { mutableStateOf<SecurityTool?>(null) }
+  var showOtherApps by remember { mutableStateOf(false) }
 
   fun run(tool: SecurityTool) {
     if (tool.needsKali && Distro.KALI !in shellVm.installedDistros) {
@@ -197,6 +198,9 @@ fun Sa4cMenu(
     MenuButton("🐧  Install Linux (optional): Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }
     SectionTitle("🖥  GUI Tools & Utilities", Green)
     ToolRow(guiTools, Blue) { info = it }
+    // This was previously only reachable from an unused legacy terminal screen, so it never showed
+    // anywhere the person could actually find it.
+    MenuButton("🧩  Other Apps", Orange) { showOtherApps = true }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       MenuButton("📦 Packages", Blue, Modifier.weight(1f)) { onNavigate(ROUTE_PACKAGES) }
       MenuButton("🖥 Desktop", Green, Modifier.weight(1f)) { onNavigate(ROUTE_DESKTOP) }
@@ -230,6 +234,8 @@ fun Sa4cMenu(
   chooser?.let { which ->
     LinuxChooser(shellVm, only = if (which == "kali") Distro.KALI else null, onDismiss = { chooser = null }, onPicked = onTerminal)
   }
+
+  if (showOtherApps) com.example.update.AppStoreScreen(onClose = { showOtherApps = false })
 
   when (dialog) {
     "sa4ctools" -> Sa4cToolsDialog({ dialog = null }) { shellVm.runInNewTab(it); dialog = null; onTerminal() }
