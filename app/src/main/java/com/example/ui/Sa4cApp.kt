@@ -56,6 +56,7 @@ import com.example.shell.ShellViewModel
 import com.example.ui.screens.EnvironmentManagerScreen
 import com.example.ui.screens.DesktopScreen
 import com.example.ui.screens.NmapScreen
+import com.example.ui.screens.SqlmapScreen
 import com.example.ui.screens.RealPackagesScreen
 import com.example.ui.screens.ShellScreen
 import com.example.ui.screens.PermissionCenterScreen
@@ -67,6 +68,7 @@ const val ROUTE_DESKTOP = "desktop"
 const val ROUTE_SHELL = "shell"
 const val ROUTE_PACKAGES = "packages"
 const val ROUTE_NMAP = "nmap"
+const val ROUTE_SQLMAP = "sqlmap"
 const val ROUTE_WORKSPACE = "workspace"
 const val ROUTE_PERMISSIONS = "permissions"
 const val ROUTE_ENVIRONMENTS = "environments"
@@ -161,6 +163,9 @@ fun Sa4cApp(
               }
               composable(ROUTE_NMAP) {
                 NmapScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
+              }
+              composable(ROUTE_SQLMAP) {
+                SqlmapScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
               }
               composable(ROUTE_PERMISSIONS) { PermissionCenterScreen() }
               composable(ROUTE_ENVIRONMENTS) {

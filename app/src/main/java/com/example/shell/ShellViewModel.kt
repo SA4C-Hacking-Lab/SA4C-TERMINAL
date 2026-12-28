@@ -298,6 +298,13 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
         if (name == ".zshrc" && !rc.exists()) continue
         if (!rc.exists() || BANNER_HOOK !in rc.readText()) rc.appendText("\n$BANNER_HOOK")
       }
+      // bash-only: a typed command that belongs to a known-but-not-yet-installed SA4C package
+      // (e.g. "sa-help" before "sa install sa4c-help") gets a real hint instead of a bare
+      // "command not found" — looked up from the same local apt Packages lists that the
+      // "SA4C Tools (by sector)" page already reads, so this works fully offline.
+      File(installer.homeDir, ".bashrc").let { rc ->
+        if (!rc.exists() || NOT_FOUND_HOOK !in rc.readText()) rc.appendText("\n$NOT_FOUND_HOOK")
+      }
       // A login bash reads only the profile files, so they must load ~/.bashrc (aliases such as vma).
       for (name in listOf(".profile", ".bash_profile", ".bash_login")) {
         val rc = File(installer.homeDir, name)
@@ -729,5 +736,24 @@ class ShellViewModel(application: Application) : AndroidViewModel(application) {
     /** zsh cannot source a bash rc file safely, so only its one-line aliases are taken over. */
     private const val ZSH_ALIAS_HOOK =
       "eval \"\$(cat ~/.bashrc ~/.bash_aliases 2>/dev/null | grep -E '^[[:space:]]*alias ')\"\n"
+    /**
+     * Matches the "Description: SA4C <cmd> (<sector>)" lines the suite's packages publish
+     * (the same lines Sa4cGuide.kt's readTools() parses) against the typed word, so a known
+     * but not-yet-installed command tells you what to run instead of just "not found".
+     */
+    private const val NOT_FOUND_HOOK =
+      "command_not_found_handle() {\n" +
+        "  local cmd=\"\$1\" pkg=\"\"\n" +
+        "  if [ -n \"\$PREFIX\" ] && [ -d \"\$PREFIX/var/lib/apt/lists\" ]; then\n" +
+        "    pkg=\$(awk -v c=\"\$cmd\" '/^Package: /{p=\$2} /^Description: SA4C /{if (\$3==c) {print p; exit}}' \"\$PREFIX\"/var/lib/apt/lists/*Packages 2>/dev/null)\n" +
+        "  fi\n" +
+        "  if [ -n \"\$pkg\" ]; then\n" +
+        "    echo \"bash: \$cmd: command not found - install it first: sa install \$pkg\" >&2\n" +
+        "    echo \"bash: \$cmd: পাওয়া যায়নি, আগে ইনস্টল করুন: sa install \$pkg\" >&2\n" +
+        "  else\n" +
+        "    echo \"bash: \$cmd: command not found\" >&2\n" +
+        "  fi\n" +
+        "  return 127\n" +
+        "}\n"
   }
 }

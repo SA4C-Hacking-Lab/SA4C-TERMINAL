@@ -189,11 +189,21 @@ fun Sa4cMenu(
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     SectionTitle("⭐  BlackHat EL Tools", Purple)
-    ToolRow(cliTools, Purple) { if (it.id == "nmap") onNavigate(ROUTE_NMAP) else info = it }
+    ToolRow(cliTools, Purple) {
+      when (it.id) {
+        "nmap" -> onNavigate(ROUTE_NMAP)
+        "sqlmap" -> onNavigate(ROUTE_SQLMAP)
+        else -> info = it
+      }
+    }
     MenuButton("🕵  BlackHat OSINT Suite", Cyan) { onNavigate(ROUTE_BLACKHAT) }
     MenuButton("🧰  SA4C Tools (by sector)", Orange) { dialog = "sa4ctools" }
     MenuButton("📖  Command Guide: SA4C ও Linux/Kali", Cyan) { dialog = "guide" }
-    QuickActions { shellVm.runInNewTab("sa4c-quick $it"); onTerminal() }
+    QuickActions(
+      installedDistros = shellVm.installedDistros,
+      onRunNative = { shellVm.runInNewTab("sa4c-quick $it"); onTerminal() },
+      onRunInDistro = { distro, cmd -> shellVm.runInNewTab("${distro.id} sh -c \"$cmd\""); onTerminal() },
+    )
     InstalledLinux(shellVm, onOpen = { shellVm.runInNewTab(it.id); onTerminal() })
     MenuButton("🐧  Install Linux (optional): Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }
     SectionTitle("🖥  GUI Tools & Utilities", Green)
