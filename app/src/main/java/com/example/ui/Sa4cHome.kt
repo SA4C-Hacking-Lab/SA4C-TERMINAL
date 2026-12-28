@@ -193,6 +193,8 @@ fun Sa4cMenu(
       when (it.id) {
         "nmap" -> onNavigate(ROUTE_NMAP)
         "sqlmap" -> onNavigate(ROUTE_SQLMAP)
+        "ffuf" -> onNavigate(ROUTE_FFUF)
+        "nikto" -> onNavigate(ROUTE_NIKTO)
         else -> info = it
       }
     }
