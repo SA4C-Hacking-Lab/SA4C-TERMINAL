@@ -22,12 +22,42 @@ object AppStore {
   fun downloaded(context: Context): List<File> =
     dir(context).listFiles { f -> f.name.endsWith(".apk") }?.sortedBy { it.name }.orEmpty()
 
-  /** Blocking. Falls back to the last saved list when offline. */
+  private const val WEB = "https://github.com/SA4C2589/SA4C_RELEASE"
+
+  /** Why the last catalog call found nothing. */
+  @Volatile var error = ""
+
+  private fun text(url: String) = open(url).let { c ->
+    check(c.responseCode == 200) { "HTTP ${c.responseCode}" }
+    c.inputStream.bufferedReader().use { it.readText() }
+  }
+
+  /**
+   * The same list read from github.com itself, for when the API refuses (it allows only 60
+   * requests an hour per address, and mobile networks share addresses). Sizes are unknown here.
+   */
+  private fun webCatalog(): List<Item> {
+    val tags = Regex("refs/tags/(V_(\\d+)\\.(\\d+)\\.(\\d+))(?![\\d.^])").findAll(text("$WEB.git/info/refs?service=git-upload-pack"))
+      .map { it.destructured }.toList()
+    val releases = tags.groupBy { it.component2().toInt() }.flatMap { (_, list) ->
+      list.sortedWith(compareByDescending<MatchResult.Destructured> { it.component3().toInt() }.thenByDescending { it.component4().toInt() })
+        .asSequence().mapNotNull { (tag, app, version, sub) ->
+          val page = runCatching { text("$WEB/releases/expanded_assets/$tag") }.getOrNull() ?: return@mapNotNull null
+          val path = Regex("href=\"(/[^\"]+/releases/download/[^\"]+\\.apk)\"").find(page)?.groupValues?.get(1) ?: return@mapNotNull null
+          Release(app.toInt(), version.toInt(), sub.toInt(), "", path.substringAfterLast('/'), "https://github.com$path", 0)
+        }.take(3).toList()
+    }
+    return group(releases)
+  }
+
+  /** Blocking. API first, then the last saved list, then the web pages. */
   fun catalog(context: Context): List<Item> {
     val cache = File(context.cacheDir, "apps.json")
-    runCatching { cache.writeText(open(API).inputStream.bufferedReader().use { it.readText() }) }
-    if (!cache.exists()) return emptyList()
-    return runCatching { parse(cache.readText()) }.getOrDefault(emptyList())
+    error = ""
+    runCatching { cache.writeText(text(API)) }.onFailure { error = it.message ?: it.javaClass.simpleName }
+    val saved = if (cache.exists()) runCatching { parse(cache.readText()) }.getOrDefault(emptyList()) else emptyList()
+    if (saved.isNotEmpty()) return saved
+    return runCatching { webCatalog() }.onFailure { error = it.message ?: it.javaClass.simpleName }.getOrDefault(emptyList())
   }
 
   fun parse(json: String): List<Item> {
@@ -43,6 +73,10 @@ object AppStore {
       Release(app.toInt(), version.toInt(), sub.toInt(), title, asset.getString("name"),
         asset.getString("browser_download_url"), asset.getLong("size"))
     }
+    return group(releases)
+  }
+
+  private fun group(releases: List<Release>): List<Item> {
     return releases.groupBy { it.app }.toSortedMap().map { (app, list) ->
       val sorted = list.sortedWith(compareByDescending<Release> { it.version }.thenByDescending { it.sub })
       val name = sorted.firstOrNull { it.title.isNotEmpty() && it.title != "null" }?.title
@@ -54,10 +88,12 @@ object AppStore {
   /** Blocking. */
   fun download(context: Context, release: Release): File? = runCatching {
     val target = File(dir(context), release.fileName)
-    if (target.length() != release.size) {
+    if (!target.exists() || (release.size > 0 && target.length() != release.size)) {
       val part = File(dir(context), release.fileName + ".part")
-      open(release.url).inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }
-      check(part.length() == release.size && part.renameTo(target))
+      val connection = open(release.url)
+      val expected = if (release.size > 0) release.size else connection.contentLengthLong
+      connection.inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }
+      check(part.length() > 0 && (expected <= 0 || part.length() == expected) && part.renameTo(target))
     }
     target
   }.getOrNull()

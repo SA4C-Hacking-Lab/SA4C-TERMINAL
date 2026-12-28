@@ -53,7 +53,7 @@ fun AppStoreScreen(onClose: () -> Unit) {
         if (tab == 0) {
           val list = items
           if (list == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-          else if (list.isEmpty()) Text("Could not load apps. Check the internet and reopen.")
+          else if (list.isEmpty()) Text("Could not load apps (${AppStore.error}). Check the internet and reopen.")
           else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list, key = { it.app }) { item ->
               Card(Modifier.fillMaxWidth()) {
@@ -61,7 +61,7 @@ fun AppStoreScreen(onClose: () -> Unit) {
                   Text("${item.app}. ${item.name}", style = MaterialTheme.typography.titleMedium)
                   val shown = if (expanded == item.app) item.versions else item.versions.take(1)
                   shown.forEach { release ->
-                    Text("Version ${release.label} · ${release.size / 1_048_576} MB")
+                    Text("Version ${release.label}" + if (release.size > 0) " · ${release.size / 1_048_576} MB" else "")
                     if (busy == release.fileName) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                       Button(enabled = busy == null, onClick = { fetch(release, false) }) { Text("Install on phone") }

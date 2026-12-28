@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-internal data class FfufHit(val input: String, val status: Int, val length: Long, val words: Long, val lines: Long, val ms: Long, val url: String, val redirect: String, val type: String)
+internal data class FfufHit(val input: String, val status: Int, val length: Long, val words: Long, val lines: Long, val ms: Long, val url: String, val redirect: String, val type: String, val scraper: String = "", val resultFile: String = "")
 
 private val ansi = Regex("\u001B\\[[0-9;]*[A-Za-z]")
 internal fun ffufClean(line: String) = line.replace(ansi, "")
@@ -21,13 +21,14 @@ internal fun parseFfufHit(line: String, decode: (String) -> String): FfufHit? {
   val words = Regex("\"([^\"]+)\":\"([^\"]*)\"").findAll(inputs).filter { it.groupValues[1] != "FFUFHASH" }
     .joinToString("  ") { runCatching { decode(it.groupValues[2]) }.getOrDefault(it.groupValues[2]) }
   return FfufHit(words, jsonNumber(json, "status").toInt(), jsonNumber(json, "length"), jsonNumber(json, "words"),
-    jsonNumber(json, "lines"), jsonNumber(json, "duration") / 1_000_000, jsonText(json, "url"), jsonText(json, "redirectlocation"), jsonText(json, "content-type"))
+    jsonNumber(json, "lines"), jsonNumber(json, "duration") / 1_000_000, jsonText(json, "url"), jsonText(json, "redirectlocation"), jsonText(json, "content-type"),
+    Regex("\"scraper\":\\{(.*?)\\},\"resultfile\"").find(json)?.groupValues?.get(1).orEmpty(), jsonText(json, "resultfile"))
 }
 
 internal fun ffufCsv(hits: List<FfufHit>): String {
   fun cell(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
-  return "input,status,size,words,lines,ms,url,redirect,type\n" + hits.joinToString("\n") {
-    listOf(cell(it.input), it.status, it.length, it.words, it.lines, it.ms, cell(it.url), cell(it.redirect), cell(it.type)).joinToString(",")
+  return "input,status,size,words,lines,ms,url,redirect,type,scraper,resultfile\n" + hits.joinToString("\n") {
+    listOf(cell(it.input), it.status, it.length, it.words, it.lines, it.ms, cell(it.url), cell(it.redirect), cell(it.type), cell(it.scraper), cell(it.resultFile)).joinToString(",")
   }
 }
 

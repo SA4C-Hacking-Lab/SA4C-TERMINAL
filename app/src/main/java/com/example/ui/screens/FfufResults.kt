@@ -92,6 +92,8 @@ internal fun FfufResults(bangla: Boolean, onDeeper: (String) -> Unit) {
         Text("${h.status}  ${h.input}", color = statusColor(h.status), fontFamily = FontFamily.Monospace, fontSize = 13.sp)
         SelectionContainer { Text(h.url + if (h.redirect.isEmpty()) "" else "  → " + h.redirect, color = Color.White, fontSize = 12.sp) }
         Text("size ${h.length} • words ${h.words} • lines ${h.lines} • ${h.ms} ms ${h.type}", color = Color(0xFF94A3B8), fontSize = 11.sp)
+        if (h.scraper.isNotEmpty()) SelectionContainer { Text("scraper: " + h.scraper, color = Color(0xFFC4B5FD), fontSize = 11.sp) }
+        if (h.resultFile.isNotEmpty()) SelectionContainer { Text("-od file: " + h.resultFile, color = Color(0xFF94A3B8), fontSize = 11.sp) }
         Row {
           TextButton(onClick = { clipboard.setText(AnnotatedString(h.url)) }) { Text(t("কপি", "Copy")) }
           TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(h.url))) }.onFailure { message = it.message.orEmpty() } }) { Text(t("খুলুন", "Open")) }
