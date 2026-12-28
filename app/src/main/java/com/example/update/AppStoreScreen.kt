@@ -1,5 +1,7 @@
 package com.example.update
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,6 +16,21 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val DOWNLOAD_ELSEWHERE = "ওয়েবসাইটের অ্যাপ সেকশন থেকে ডাউনলোড করুন, অথবা Telegram-এ যোগ দিন।"
+
+/** Shown in place of an error: the other two places to get the apps. */
+@Composable
+private fun ElsewhereButtons() {
+  val context = LocalContext.current
+  fun open(url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+  }
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Button(onClick = { open(AppStore.WEBSITE) }, modifier = Modifier.fillMaxWidth()) { Text("🌐 ওয়েবসাইট থেকে ডাউনলোড") }
+    OutlinedButton(onClick = { open(AppStore.TELEGRAM) }, modifier = Modifier.fillMaxWidth()) { Text("✈ Telegram-এ যোগ দিন") }
+  }
+}
 
 @Composable
 fun AppStoreScreen(onClose: () -> Unit) {
@@ -33,7 +50,7 @@ fun AppStoreScreen(onClose: () -> Unit) {
       val apk = withContext(Dispatchers.IO) { AppStore.download(context, release) }
       busy = null
       files = AppStore.downloaded(context)
-      message = if (apk == null) "Download failed" else "Saved to ~/apps"
+      message = if (apk == null) DOWNLOAD_ELSEWHERE else "Saved to ~/apps"
       if (apk != null) { if (inSpace) Space.install(context, apk) else withContext(Dispatchers.IO) { AppStore.install(context, apk) } }
     }
   }
@@ -50,10 +67,11 @@ fun AppStoreScreen(onClose: () -> Unit) {
           Tab(tab == 1, onClick = { tab = 1; message = ""; files = AppStore.downloaded(context) }, text = { Text("Downloaded") })
         }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
+        if (message == DOWNLOAD_ELSEWHERE) ElsewhereButtons()
         if (tab == 0) {
           val list = items
           if (list == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-          else if (list.isEmpty()) Text("Could not load apps (${AppStore.error}). Check the internet and reopen.")
+          else if (list.isEmpty()) ElsewhereButtons()
           else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(list, key = { it.app }) { item ->
               Card(Modifier.fillMaxWidth()) {

@@ -8,6 +8,8 @@ import org.json.JSONArray
 
 /** Apps from SA4C_RELEASE. Tag V_<app>.<version>.<sub>. */
 object AppStore {
+  const val WEBSITE = "https://sa4cwebview.pages.dev"
+  const val TELEGRAM = "https://t.me/SA4C_PUBLIC"
   private const val API = "https://api.github.com/repos/SA4C2589/SA4C_RELEASE/releases?per_page=100"
 
   data class Release(val app: Int, val version: Int, val sub: Int, val title: String, val file: String, val url: String, val size: Long) {
@@ -117,7 +119,7 @@ object AppStore {
     val number = parts.getOrNull(1)?.toIntOrNull()
     return when (parts[0]) {
       "list" -> catalog(context).joinToString("") { "${it.app}) ${it.name}  ${it.versions.first().label}\n" }
-        .ifEmpty { "error: could not load the app list\n" }
+        .ifEmpty { "Get the apps here:\n$WEBSITE\n$TELEGRAM\n" }
       "downloaded" -> downloaded(context).joinToString("") { "${it.name}\n" }.ifEmpty { "Nothing downloaded.\n" }
       "download", "install", "open" -> {
         if (number == null) return "error: give the app number, see sa-apps list\n"

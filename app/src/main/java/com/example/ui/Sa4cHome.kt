@@ -210,7 +210,7 @@ fun Sa4cMenu(
     InstalledLinux(shellVm, onOpen = { shellVm.runInNewTab(it.id); onTerminal() })
     MenuButton("🐧  Install Linux (optional): Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }
     SectionTitle("🖥  GUI Tools & Utilities", Green)
-    ToolRow(guiTools, Blue) { if (it.id == "wireshark") onNavigate(ROUTE_WIRESHARK) else info = it }
+    ToolRow(guiTools, Blue) { when (it.id) { "wireshark" -> onNavigate(ROUTE_WIRESHARK); "burpsuite" -> onNavigate(ROUTE_BURP); else -> info = it } }
     // This was previously only reachable from an unused legacy terminal screen, so it never showed
     // anywhere the person could actually find it.
     MenuButton("🧩  Other Apps", Orange) { showOtherApps = true }

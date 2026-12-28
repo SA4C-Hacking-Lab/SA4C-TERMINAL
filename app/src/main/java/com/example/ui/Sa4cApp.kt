@@ -58,6 +58,7 @@ import com.example.ui.screens.DesktopScreen
 import com.example.ui.screens.NmapScreen
 import com.example.ui.screens.FfufScreen
 import com.example.ui.screens.AmassScreen
+import com.example.ui.screens.BurpScreen
 import com.example.ui.screens.NiktoScreen
 import com.example.ui.screens.WiresharkScreen
 import com.example.ui.screens.SqlmapScreen
@@ -76,6 +77,7 @@ const val ROUTE_SQLMAP = "sqlmap"
 const val ROUTE_FFUF = "ffuf"
 const val ROUTE_NIKTO = "nikto"
 const val ROUTE_AMASS = "amass"
+const val ROUTE_BURP = "burpsuite"
 const val ROUTE_WIRESHARK = "wireshark"
 const val ROUTE_WORKSPACE = "workspace"
 const val ROUTE_PERMISSIONS = "permissions"
@@ -180,6 +182,12 @@ fun Sa4cApp(
               }
               composable(ROUTE_WIRESHARK) {
                 WiresharkScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
+              }
+              composable(ROUTE_BURP) {
+                BurpScreen(
+                  onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) },
+                  onDesktop = { navigateToRoute(ROUTE_DESKTOP) },
+                )
               }
               composable(ROUTE_AMASS) {
                 AmassScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
