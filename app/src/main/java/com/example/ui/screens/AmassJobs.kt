@@ -17,12 +17,12 @@ internal class AmassJob(val id: Long, val title: String) {
   var log by mutableStateOf("")
   var status by mutableStateOf("Running")
   var running by mutableStateOf(true)
-  val rows = mutableStateListOf<AmassRow>()
+  val hits = mutableStateListOf<AmassHit>()
   @Volatile var process: Process? = null
   @Volatile var cancelled = false
 }
 
-/** Runs keep going when the screen is left; every line is saved as it arrives. */
+/** Runs keep going when the screen is left; names are saved as they arrive, so Stop loses nothing. */
 internal object AmassJobs {
   val list = mutableStateListOf<AmassJob>()
   var current by mutableStateOf<AmassJob?>(null)
@@ -33,12 +33,11 @@ internal object AmassJobs {
     job.process?.destroy()
   }
 
-  /** A saved run: the first line is the command, the rest is amass output. */
+  /** A saved run: the first line is the command, the rest are amass's JSON lines. */
   fun load(file: File): AmassJob {
     val lines = file.readLines()
     return AmassJob(file.nameWithoutExtension.toLongOrNull() ?: 0, lines.firstOrNull().orEmpty()).also { job ->
-      job.rows.addAll(lines.drop(1).mapNotNull { parseAmassRow(it) }.distinct())
-      job.log = lines.drop(1).joinToString("\n").takeLast(60000)
+      job.hits.addAll(lines.drop(1).mapNotNull { parseAmassHit(it) })
       job.status = "Saved"
       job.running = false
     }
@@ -51,25 +50,48 @@ internal object AmassJobs {
     scope.launch {
       try {
         val code = withContext(Dispatchers.IO) {
-          val builder = ProcessBuilder(command).redirectErrorStream(true).directory(File(app.filesDir, "home"))
+          val env = ShellEnv.build(app, native = true)
+          val home = File(app.filesDir, "home")
+          val jsonOut = File(File(app.filesDir, "amass-runs").apply { mkdirs() }, "${job.id}.out.jsonl")
+          val fullCommand = command + listOf("-json", jsonOut.path, "-nocolor")
+          val builder = ProcessBuilder(fullCommand).redirectErrorStream(true).directory(home)
           builder.environment().clear()
-          ShellEnv.build(app, native = true).forEach { builder.environment()[it.substringBefore('=')] = it.substringAfter('=') }
-          val saved = File(File(app.filesDir, "amass-runs").apply { mkdirs() }, "${job.id}.txt")
+          env.forEach { builder.environment()[it.substringBefore('=')] = it.substringAfter('=') }
+          val saved = File(File(app.filesDir, "amass-runs").apply { mkdirs() }, "${job.id}.jsonl")
           saved.writeText(title.replace('\n', ' ') + "\n")
-          val seen = HashSet<AmassRow>()
           val p = builder.start()
           job.process = p
           if (job.cancelled) p.destroy()
           p.outputStream.close()
+          // amass -json writes one object per line as it finds names, so poll the file while the process runs.
+          var readSoFar = 0L
           runCatching {
-            p.inputStream.bufferedReader().forEachLine { raw ->
-              val line = amassClean(raw)
-              if (line.isNotEmpty()) {
-                saved.appendText(line + "\n")
-                job.log = (job.log + line + "\n").takeLast(60000)
-                parseAmassRow(line)?.let { if (seen.add(it)) job.rows.add(it) }
+            val reader = Thread {
+              p.inputStream.bufferedReader().forEachLine { line ->
+                if (line.isNotBlank()) job.log = (job.log + line + "\n").takeLast(60000)
               }
             }
+            reader.start()
+            while (p.isAlive || readSoFar < (jsonOut.takeIf { it.exists() }?.length() ?: 0L)) {
+              if (!p.isAlive && readSoFar >= (jsonOut.takeIf { it.exists() }?.length() ?: 0L)) break
+              if (jsonOut.exists()) {
+                val text = jsonOut.readText()
+                if (text.length.toLong() > readSoFar) {
+                  val fresh = text.substring(readSoFar.toInt())
+                  readSoFar = text.length.toLong()
+                  fresh.lines().forEach { raw ->
+                    val hit = parseAmassHit(raw)
+                    if (hit != null) {
+                      saved.appendText(raw.trim() + "\n")
+                      job.hits.add(hit)
+                    }
+                  }
+                }
+              }
+              if (!p.isAlive) break
+              Thread.sleep(400)
+            }
+            reader.join(2000)
           }
           p.waitFor()
         }

@@ -210,7 +210,16 @@ fun Sa4cMenu(
     InstalledLinux(shellVm, onOpen = { shellVm.runInNewTab(it.id); onTerminal() })
     MenuButton("🐧  Install Linux (optional): Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }
     SectionTitle("🖥  GUI Tools & Utilities", Green)
-    ToolRow(guiTools, Blue) { when (it.id) { "wireshark" -> onNavigate(ROUTE_WIRESHARK); "burpsuite" -> onNavigate(ROUTE_BURP); else -> info = it } }
+    ToolRow(guiTools, Blue) {
+      when (it.id) {
+        "metasploit" -> onNavigate(ROUTE_METASPLOIT)
+        "aircrack" -> onNavigate(ROUTE_AIRCRACK)
+        "wireshark" -> onNavigate(ROUTE_WIRESHARK)
+        "ettercap" -> onNavigate(ROUTE_ETTERCAP)
+        "burpsuite" -> onNavigate(ROUTE_BURPSUITE)
+        else -> info = it
+      }
+    }
     // This was previously only reachable from an unused legacy terminal screen, so it never showed
     // anywhere the person could actually find it.
     MenuButton("🧩  Other Apps", Orange) { showOtherApps = true }
@@ -336,7 +345,6 @@ private fun SectionTitle(text: String, color: Color) {
 
 @Composable
 private fun ToolRow(tools: List<SecurityTool>, color: Color, onClick: (SecurityTool) -> Unit) {
-  val files = LocalContext.current.filesDir
   Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     tools.forEach { tool ->
       Column(
@@ -346,10 +354,6 @@ private fun ToolRow(tools: List<SecurityTool>, color: Color, onClick: (SecurityT
       ) {
         Text(tool.icon, fontSize = 22.sp, color = Cyan)
         Text(tool.title, color = Color.White, fontSize = 10.sp, maxLines = 1)
-        // Where the tool runs, and whether it is already installed there.
-        val command = when (tool.id) { "wireshark" -> "tshark"; "metasploit" -> "msfconsole"; "aircrack" -> "aircrack-ng"; else -> tool.id }
-        val installed = java.io.File(files, (if (tool.needsKali) "distro/kali/usr/bin/" else "usr/bin/") + command).exists()
-        Text((if (tool.needsKali) "Kali" else "Native") + if (installed) " ✓" else "", color = if (tool.needsKali) Cyan else Green, fontSize = 9.sp, maxLines = 1)
       }
     }
   }

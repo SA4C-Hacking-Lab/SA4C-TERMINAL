@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -33,22 +35,38 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 
-/** Results grouped by name (a tree), raw output and history. [onTarget] puts a found name back as the domain. */
+private fun tagColor(tag: String) = Color(
+  when (tag) {
+    "dns" -> 0xFF22C55E
+    "cert" -> 0xFF22D3EE
+    "archive" -> 0xFFA78BFA
+    "api", "scrape" -> 0xFFFDE047
+    "axfr", "brute" -> 0xFFF97316
+    else -> 0xFF94A3B8
+  },
+)
+
+/** Results, output and history of amass runs. [onDeeper] puts a found name back as the target domain. */
 @Composable
-internal fun AmassResults(bangla: Boolean, onTarget: (String) -> Unit) {
+internal fun AmassResults(bangla: Boolean, onDeeper: (String) -> Unit) {
   val context = LocalContext.current
   val clipboard = LocalClipboardManager.current
   fun t(bn: String, en: String) = if (bangla) bn else en
   var tab by rememberSaveable { mutableStateOf(0) }
   var query by rememberSaveable { mutableStateOf("") }
-  var relation by rememberSaveable { mutableStateOf("") }
-  var sorted by rememberSaveable { mutableStateOf(false) }
+  var tagFilter by rememberSaveable { mutableStateOf("") }
+  var sort by rememberSaveable { mutableStateOf("found") }
   var version by remember { mutableStateOf(0) }
   var message by remember { mutableStateOf("") }
   val job = AmassJobs.current
-  val all = job?.rows?.toList().orEmpty()
-  val shown = all.filter { (relation.isEmpty() || it.relation == relation) && it.text().contains(query, true) }
-  val grouped = shown.groupBy { it.name }.toList().let { g -> if (sorted) g.sortedBy { it.first } else g }
+  val all = job?.hits?.toList().orEmpty()
+  val filtered = all.filter { (tagFilter.isEmpty() || it.tag == tagFilter) && it.name.contains(query, true) }
+  val shown = when (sort) {
+    "name" -> filtered.sortedBy { it.name }
+    "tag" -> filtered.sortedBy { it.tag }
+    "ip" -> filtered.sortedByDescending { it.addrs.size }
+    else -> filtered
+  }
   val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
     if (uri != null) runCatching { context.contentResolver.openOutputStream(uri)!!.use { it.write(amassCsv(shown).toByteArray()) } }
       .onFailure { message = it.message.orEmpty() }
@@ -61,43 +79,45 @@ internal fun AmassResults(bangla: Boolean, onTarget: (String) -> Unit) {
   }
   if (message.isNotEmpty()) Text(message, color = Color(0xFFFDE047))
   if (tab == 0) {
-    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("ফলাফলে খুঁজুন", "Search results")) })
+    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(t("নামে খুঁজুন", "Search names")) })
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-      FilterChip(relation.isEmpty(), { relation = "" }, { Text(t("সব", "All")) })
-      all.map { it.relation }.filter { it.isNotEmpty() }.distinct().forEach { r -> FilterChip(relation == r, { relation = r }, { Text(r) }) }
-      FilterChip(sorted, { sorted = !sorted }, { Text("↕ A-Z") })
+      FilterChip(tagFilter.isEmpty(), { tagFilter = "" }, { Text(t("সব", "All")) })
+      all.map { it.tag }.distinct().filter { it.isNotEmpty() }.sorted().forEach { g -> FilterChip(tagFilter == g, { tagFilter = g }, { Text(g) }) }
     }
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-      TextButton(onClick = { clipboard.setText(AnnotatedString(grouped.joinToString("\n") { it.first })) }) { Text(t("সব নাম কপি", "Copy names")) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      listOf("found", "name", "tag", "ip").forEach { k -> FilterChip(sort == k, { sort = k }, { Text("↕ $k") }) }
+    }
+    Row {
+      TextButton(onClick = { clipboard.setText(AnnotatedString(shown.joinToString("\n") { it.name })) }) { Text(t("সব নাম কপি", "Copy names")) }
       TextButton(onClick = { export.launch("amass-results.csv") }) { Text("CSV") }
       TextButton(onClick = {
-        nmapPrint(context, "<pre style=\"white-space:pre-wrap\">" + escapeHtml(shown.joinToString("\n") { it.text() }) + "</pre>")
+        nmapPrint(context, "<pre style=\"white-space:pre-wrap\">" + escapeHtml(shown.joinToString("\n") { "${it.name}  ${it.addrs.joinToString(", ") { a -> a.ip }}" }) + "</pre>")
       }) { Text(t("প্রিন্ট", "Print")) }
     }
-    grouped.take(300).forEach { (name, rows) ->
+    shown.take(300).forEach { h ->
       Column(Modifier.fillMaxWidth().background(Color(0xFF0B1020)).padding(8.dp)) {
-        SelectionContainer { Text(name + "  " + rows.first().type, color = Color(0xFF22C55E), fontSize = 13.sp) }
-        rows.filter { it.relation.isNotEmpty() }.forEach { r ->
-          SelectionContainer {
-            Text("└─ ${r.relation} → ${r.target}  (${r.targetType})", color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-          }
+        SelectionContainer { Text(h.name, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 13.sp) }
+        if (h.tag.isNotEmpty() || h.sources.isNotEmpty()) {
+          Text(listOfNotNull(h.tag.takeIf { it.isNotEmpty() }, h.sources.takeIf { it.isNotEmpty() }?.joinToString(",")).joinToString("  •  "), color = tagColor(h.tag), fontSize = 11.sp)
+        }
+        if (h.addrs.isNotEmpty()) {
+          Text(h.addrs.joinToString("   ") { a -> a.ip + (if (a.asn != 0L) " (AS${a.asn}${if (a.desc.isNotEmpty()) " ${a.desc}" else ""})" else "") }, color = Color(0xFF94A3B8), fontSize = 11.sp)
         }
         Row {
-          TextButton(onClick = { clipboard.setText(AnnotatedString(name)) }) { Text(t("কপি", "Copy")) }
-          if (rows.first().type == "FQDN" || rows.first().type == "Name") {
-            TextButton(onClick = { onTarget(name.substringBefore(' ')) }) { Text(t("টার্গেট করো", "Use as target")) }
-          }
+          TextButton(onClick = { clipboard.setText(AnnotatedString(h.name)) }) { Text(t("কপি", "Copy")) }
+          TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://" + h.name))) }.onFailure { message = it.message.orEmpty() } }) { Text(t("খুলুন", "Open")) }
+          TextButton(onClick = { onDeeper(h.name) }) { Text(t("এটাতে আরও খোঁজো", "Enumerate this")) }
         }
       }
     }
-    if (grouped.size > 300) Text(t("প্রথম ৩০০টা দেখানো হচ্ছে; CSV-তে সব আছে।", "Showing 300; CSV has all."), color = Color(0xFF94A3B8), fontSize = 11.sp)
+    if (shown.size > 300) Text(t("প্রথম ৩০০টা দেখানো হচ্ছে; CSV-তে সব আছে।", "Showing 300; CSV has all."), color = Color(0xFF94A3B8), fontSize = 11.sp)
   }
   if (tab == 1) {
     TextButton(onClick = { clipboard.setText(AnnotatedString(job?.log.orEmpty())) }) { Text(t("কপি", "Copy")) }
     SelectionContainer { Text(job?.log.orEmpty(), color = Color(0xFF94A3B8), fontFamily = FontFamily.Monospace, fontSize = 11.sp) }
   }
   if (tab == 2) {
-    val files = remember(version, job?.running) { File(context.filesDir, "amass-runs").listFiles().orEmpty().sortedByDescending { it.name } }
+    val files = remember(version, job?.running) { File(context.filesDir, "amass-runs").listFiles().orEmpty().filter { it.name.endsWith(".jsonl") && !it.name.endsWith(".out.jsonl") }.sortedByDescending { it.name } }
     files.take(50).forEach { file ->
       val title = remember(file, version) { runCatching { file.bufferedReader().use { it.readLine() } }.getOrNull().orEmpty() }
       Text(title, color = Color.White, fontSize = 12.sp, maxLines = 3)

@@ -57,10 +57,7 @@ import com.example.ui.screens.EnvironmentManagerScreen
 import com.example.ui.screens.DesktopScreen
 import com.example.ui.screens.NmapScreen
 import com.example.ui.screens.FfufScreen
-import com.example.ui.screens.AmassScreen
-import com.example.ui.screens.BurpScreen
 import com.example.ui.screens.NiktoScreen
-import com.example.ui.screens.WiresharkScreen
 import com.example.ui.screens.SqlmapScreen
 import com.example.ui.screens.RealPackagesScreen
 import com.example.ui.screens.ShellScreen
@@ -77,8 +74,11 @@ const val ROUTE_SQLMAP = "sqlmap"
 const val ROUTE_FFUF = "ffuf"
 const val ROUTE_NIKTO = "nikto"
 const val ROUTE_AMASS = "amass"
-const val ROUTE_BURP = "burpsuite"
+const val ROUTE_METASPLOIT = "metasploit"
+const val ROUTE_AIRCRACK = "aircrack"
 const val ROUTE_WIRESHARK = "wireshark"
+const val ROUTE_ETTERCAP = "ettercap"
+const val ROUTE_BURPSUITE = "burpsuite"
 const val ROUTE_WORKSPACE = "workspace"
 const val ROUTE_PERMISSIONS = "permissions"
 const val ROUTE_ENVIRONMENTS = "environments"
@@ -180,20 +180,30 @@ fun Sa4cApp(
               composable(ROUTE_FFUF) {
                 FfufScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
               }
-              composable(ROUTE_WIRESHARK) {
-                WiresharkScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
-              }
-              composable(ROUTE_BURP) {
-                BurpScreen(
-                  onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) },
-                  onDesktop = { navigateToRoute(ROUTE_DESKTOP) },
-                )
+              composable(ROUTE_SQLMAP) {
+                SqlmapScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
               }
               composable(ROUTE_AMASS) {
                 AmassScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
               }
-              composable(ROUTE_SQLMAP) {
-                SqlmapScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
+              composable(ROUTE_METASPLOIT) {
+                MetasploitScreen(vm = shellVm, onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
+              }
+              composable(ROUTE_AIRCRACK) {
+                AircrackScreen(vm = shellVm, onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
+              }
+              composable(ROUTE_WIRESHARK) {
+                WiresharkScreen(vm = shellVm, onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
+              }
+              composable(ROUTE_ETTERCAP) {
+                EttercapScreen(vm = shellVm, onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })
+              }
+              composable(ROUTE_BURPSUITE) {
+                BurpScreen(
+                  vm = shellVm,
+                  onOpenDesktop = { navigateToRoute(ROUTE_DESKTOP) },
+                  onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) },
+                )
               }
               composable(ROUTE_PERMISSIONS) { PermissionCenterScreen() }
               composable(ROUTE_ENVIRONMENTS) {
