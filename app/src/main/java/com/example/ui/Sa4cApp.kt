@@ -63,6 +63,12 @@ import com.example.ui.screens.RealPackagesScreen
 import com.example.ui.screens.ShellScreen
 import com.example.ui.screens.PermissionCenterScreen
 import com.example.ui.screens.WorkspaceScreen
+import com.example.ui.screens.AmassScreen
+import com.example.ui.screens.MetasploitScreen
+import com.example.ui.screens.AircrackScreen
+import com.example.ui.screens.WiresharkScreen
+import com.example.ui.screens.EttercapScreen
+import com.example.ui.screens.BurpScreen
 import com.example.ui.theme.Sa4cTerminalTheme
 import com.example.viewmodel.Sa4cViewModel
 
