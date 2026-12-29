@@ -319,7 +319,7 @@ class LinuxInstaller(private val context: Context) {
       }
       Distro.DEBIAN -> {
         val suite = chosenRelease(distro)
-        val hash = RootfsResolver.firstHash(fetchText(RootfsResolver.debianHashUrl(arch.debian, suite)), 64)
+        val hash = RootfsResolver.debianLayerDigest(fetchText(RootfsResolver.debianHashUrl(arch.debian, suite)))
           ?: throw IOException("Debian checksum not available.")
         RootfsResolver.debian(arch.debian, hash, suite)
       }

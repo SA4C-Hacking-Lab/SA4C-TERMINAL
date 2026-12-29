@@ -48,5 +48,11 @@ internal fun ffufProblem(args: List<String>): Pair<String, String>? {
   }
   val url = args.getOrNull(args.indexOf("-u") + 1).orEmpty()
   if ("-recursion" in args && !url.endsWith("FUZZ")) return "রিকার্সনের জন্য URL-এর শেষে FUZZ থাকতে হবে।" to "Recursion needs a URL ending in FUZZ."
+  args.indices.filter { args[it] == "-X" && it + 1 < args.size }.map { args[it + 1] }.forEach {
+    if (!Regex("^[A-Za-z]+$").matches(it)) return "-X একটা HTTP মেথড (GET, POST...) হতে হবে, \"$it\" না।" to "-X must be an HTTP method (GET, POST...), not \"$it\"."
+  }
+  args.indices.filter { args[it] == "-H" && it + 1 < args.size }.map { args[it + 1] }.forEach {
+    if (':' !in it) return "-H এর ফরম্যাট \"Header: value\", \"$it\" না।" to "-H must be \"Header: value\", not \"$it\"."
+  }
   return null
 }

@@ -51,11 +51,15 @@ internal object MetasploitJobs {
       try {
         val code = withContext(Dispatchers.IO) {
           val home = File(app.filesDir, "home")
-          val rcDir = File(app.filesDir, "msf-runs").apply { mkdirs() }
+          // sa4c-distro only binds $HOME into the Kali rootfs (at /sa4c-home) and $SA4C_PREFIX
+          // (at /sa4c-prefix) -- app.filesDir itself is NOT visible inside the chroot. The .rc file
+          // must live under home/ and be referenced by its in-container path, or msfconsole can't
+          // find it (every search/run then fails, regardless of the query).
+          val rcDir = File(home, ".msf-runs").apply { mkdirs() }
           val rc = File(rcDir, "${job.id}.rc")
           rc.writeText(resource + "\n")
           val env = ShellEnv.build(app, native = true)
-          val cmd = "msfconsole -q -r '${rc.path}'"
+          val cmd = "msfconsole -q -r '/sa4c-home/.msf-runs/${job.id}.rc'"
           val builder = ProcessBuilder(kali.path, "sh", "-c", cmd).redirectErrorStream(true).directory(home)
           builder.environment().clear()
           env.forEach { builder.environment()[it.substringBefore('=')] = it.substringAfter('=') }

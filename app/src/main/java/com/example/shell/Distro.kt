@@ -64,17 +64,33 @@ object RootfsResolver {
 
   const val KALI_BASE = "https://kali.download/nethunter-images/current/rootfs/"
 
-  /** Debian slim rootfs published by the Debian docker-artifacts project (Git LFS), hash from raw. */
+  private fun debianBranch(arch: String) =
+    mapOf("arm64" to "dist-arm64v8", "armhf" to "dist-arm32v7", "amd64" to "dist-amd64")[arch] ?: "dist-$arch"
+
+  /**
+   * Debian slim rootfs published by the debuerreotype/docker-debian-artifacts project. As of
+   * late 2026 that repo moved from a flat `<suite>/slim/rootfs.tar.xz` file to an OCI blob layout
+   * (verified live against the repo): the archive is now `<suite>/slim/oci/blobs/rootfs.tar.gz`
+   * (gzip, not xz) and there is no more `.sha256` sidecar -- [debianHashUrl]/[debianLayerDigest]
+   * below read the real checksum out of the matching image-manifest.json instead.
+   */
   fun debian(arch: String, sha256: String, suite: String = "trixie"): RootfsSource {
-    val branch = mapOf("arm64" to "dist-arm64v8", "armhf" to "dist-arm32v7", "amd64" to "dist-amd64")[arch] ?: "dist-$arch"
-    val url = "https://media.githubusercontent.com/media/debuerreotype/docker-debian-artifacts/$branch/$suite/slim/rootfs.tar.xz"
-    return RootfsSource(url, "debian-$suite-$arch-rootfs.tar.xz", sha256, xz = true, stripComponents = 0)
+    val branch = debianBranch(arch)
+    val url = "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/$branch/$suite/slim/oci/blobs/rootfs.tar.gz"
+    return RootfsSource(url, "debian-$suite-$arch-rootfs.tar.gz", sha256, xz = false, stripComponents = 0)
   }
 
   fun debianHashUrl(arch: String, suite: String = "trixie"): String {
-    val branch = mapOf("arm64" to "dist-arm64v8", "armhf" to "dist-arm32v7", "amd64" to "dist-amd64")[arch] ?: "dist-$arch"
-    return "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/$branch/$suite/slim/rootfs.tar.xz.sha256"
+    val branch = debianBranch(arch)
+    return "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/$branch/$suite/slim/oci/blobs/image-manifest.json"
   }
+
+  /**
+   * image-manifest.json's one layer is the rootfs blob itself; its "digest" is the blob's own
+   * sha256, so this is exactly the checksum rootfs.tar.gz must match -- no separate trust needed.
+   */
+  fun debianLayerDigest(manifestJson: String): String? =
+    Regex(""""layers"\s*:\s*\[\s*\{[^}]*"digest"\s*:\s*"sha256:([0-9a-fA-F]{64})"""").find(manifestJson)?.groupValues?.get(1)?.lowercase()
 
   /** First 64/128-hex token of a checksum file, or null. */
   fun firstHash(text: String, length: Int): String? =
