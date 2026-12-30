@@ -1,11 +1,11 @@
 #!/system/bin/sh
-# sa4c-distro [--root] <alpine|ubuntu|debian|kali|fedora|parrot> [command [args...]]
+# sa4c-distro [--root] <alpine|ubuntu|debian|kali|fedora|parrot|archlinux> [command [args...]]
 # Linux shells start as the unprivileged user "sa4c" (default password: sa4c); "sudo su" gives root.
 # --root requests PRoot simulated root directly. Neither is Android root.
 ROOT_MODE=0
 if [ "$1" = "--root" ]; then ROOT_MODE=1; shift; fi
 DISTRO="$1"
-[ -z "$DISTRO" ] && { echo "usage: sa4c-distro [--root] <alpine|ubuntu|debian|kali|fedora|parrot> [command...]" >&2; exit 2; }
+[ -z "$DISTRO" ] && { echo "usage: sa4c-distro [--root] <alpine|ubuntu|debian|kali|fedora|parrot|archlinux> [command...]" >&2; exit 2; }
 shift
 unset LD_PRELOAD
 : "${SA4C_PREFIX:?PREFIX is not set}"
@@ -146,11 +146,18 @@ if [ -f "$SA4C_PREFIX/libexec/proot/loader" ]; then
   EXTRA="$EXTRA --sysvipc -L"
 fi
 
+# Arch: create pacman's signing keys once, before the first package is installed.
+if [ "$DISTRO" = archlinux ] && [ "$ROOT_MODE" -eq 0 ] && [ ! -f "$ROOTFS/etc/pacman.d/gnupg/trustdb.gpg" ]; then
+  echo "Preparing pacman keys (first start only)..."
+  sh "$SA4C_PREFIX/bin/sa4c-distro" --root archlinux /bin/sh -c 'pacman-key --init && pacman-key --populate' ||
+    echo "pacman keys could not be prepared; it will be tried again next time." >&2
+fi
+
 # Ubuntu, Debian and Alpine images ship without sudo: install it once, on the first normal login.
 if [ $# -eq 0 ] && [ "$ROOT_MODE" -eq 0 ] && [ ! -e "$ROOTFS/usr/bin/sudo" ]; then
   echo "Installing sudo (first start only)..."
   sh "$SA4C_PREFIX/bin/sa4c-distro" --root "$DISTRO" /bin/sh -c \
-    'if command -v apk >/dev/null 2>&1; then apk add sudo; elif command -v dnf >/dev/null 2>&1; then dnf install -y sudo; else apt-get update && apt-get install -y sudo; fi' ||
+    'if command -v apk >/dev/null 2>&1; then apk add sudo; elif command -v dnf >/dev/null 2>&1; then dnf install -y sudo; elif command -v pacman >/dev/null 2>&1; then pacman -Syu --needed --noconfirm sudo; else apt-get update && apt-get install -y sudo; fi' ||
     echo "sudo could not be installed; it will be tried again next time." >&2
 fi
 

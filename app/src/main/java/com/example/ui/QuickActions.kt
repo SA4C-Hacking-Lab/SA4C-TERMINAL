@@ -93,6 +93,7 @@ private fun installCommand(distro: Distro, pkgs: List<String>): String? =
   when (distro) {
     Distro.ALPINE -> "apk add --no-cache ${pkgs.joinToString(" ")}"
     Distro.FEDORA -> "dnf install -y ${pkgs.joinToString(" ")}"
+    Distro.ARCH -> "pacman -Syu --needed --noconfirm ${pkgs.joinToString(" ")}"
     Distro.UBUNTU, Distro.DEBIAN, Distro.KALI, Distro.PARROT ->
       "apt-get update && apt-get install -y ${pkgs.joinToString(" ")}"
   }
@@ -101,6 +102,17 @@ private fun Quick.packagesFor(distro: Distro): List<String>? =
   when (distro) {
     Distro.ALPINE -> apkPkgs
     Distro.FEDORA -> dnfPkgs
+    // Arch names that differ from the apt ones.
+    Distro.ARCH ->
+      aptPkgs?.map {
+        when (it) {
+          "python3" -> "python"
+          "python3-venv", "python3-pip" -> "python-pip"
+          "build-essential" -> "base-devel"
+          "openssh-client" -> "openssh"
+          else -> it
+        }
+      }?.distinct()
     else -> aptPkgs
   }
 

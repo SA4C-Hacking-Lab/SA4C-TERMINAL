@@ -3,7 +3,7 @@
 STATE="${SA4C_PREFIX:?SA4C_PREFIX is not set}/etc/pkg-distro"
 DISTRO="${SA4C_DISTRO:-$(cat "$STATE" 2>/dev/null)}"
 if [ -z "$DISTRO" ]; then
-  for candidate in kali ubuntu debian alpine; do
+  for candidate in kali ubuntu debian alpine archlinux; do
     [ -f "$(dirname "$SA4C_PREFIX")/distro/$candidate/.sa4c-installed" ] && { DISTRO="$candidate"; break; }
   done
 fi
@@ -18,7 +18,7 @@ usage() {
   cat <<USAGE
 SA4C Package Manager (active environment: $DISTRO)
 Usage: sa <command> [packages...]
-  use <native|alpine|ubuntu|debian|kali|fedora|parrot>  select environment
+  use <native|alpine|ubuntu|debian|kali|fedora|parrot|archlinux>  select environment
   update                          refresh package indexes
   upgrade                         upgrade installed packages
   install <name...>               install packages
@@ -47,13 +47,13 @@ if [ "${1:-}" = "" ] && [ "$cmd" = remove ]; then echo "sa remove: package requi
 
 if [ "$cmd" = use ]; then
   case "${1:-}" in
-    native|alpine|ubuntu|debian|kali|fedora|parrot)
+    native|alpine|ubuntu|debian|kali|fedora|parrot|archlinux)
       mkdir -p "$(dirname "$STATE")" || exit 1
       printf '%s\n' "$1" > "$STATE" || exit 1
       echo "SA4C environment: $1"
       [ "$1" = native ] || [ -f "$(dirname "$SA4C_PREFIX")/distro/$1/.sa4c-installed" ] || echo "Note: $1 is not installed yet. Install it from the Shell tab first." >&2
       exit 0 ;;
-    *) echo "sa use: choose native, alpine, ubuntu, debian, kali, fedora or parrot" >&2; exit 2 ;;
+    *) echo "sa use: choose native, alpine, ubuntu, debian, kali, fedora, parrot or archlinux" >&2; exit 2 ;;
   esac
 fi
 case "$cmd" in
@@ -86,6 +86,8 @@ done
 
 if [ "$DISTRO" = alpine ]; then
   do_update() { "$D" --root alpine /sbin/apk update; }
+elif [ "$DISTRO" = archlinux ]; then
+  do_update() { "$D" --root archlinux /usr/bin/pacman -Sy; }
 else
   do_update() { "$D" --root "$DISTRO" /usr/bin/env DEBIAN_FRONTEND=noninteractive apt-get update; }
 fi
@@ -116,6 +118,18 @@ if [ "$DISTRO" = alpine ]; then
     info) exec "$D" --root alpine /sbin/apk info -a "$@" ;;
     clean) exec "$D" --root alpine /sbin/apk cache clean ;;
     shell) exec "$D" alpine ;;
+  esac
+elif [ "$DISTRO" = archlinux ]; then
+  P="/usr/bin/pacman"
+  case "$cmd" in
+    upgrade) exec "$D" --root archlinux $P -Syu --noconfirm ;;
+    install) [ "$#" -gt 0 ] || { echo "sa install: package required" >&2; exit 2; }; exec "$D" --root archlinux $P -Syu --needed --noconfirm "$@" ;;
+    remove) exec "$D" --root archlinux $P -Rs --noconfirm "$@" ;;
+    search) exec "$D" --root archlinux $P -Ss "$@" ;;
+    list-installed) exec "$D" --root archlinux $P -Q ;;
+    info) exec "$D" --root archlinux $P -Si "$@" ;;
+    clean) exec "$D" --root archlinux $P -Sc --noconfirm ;;
+    shell) exec "$D" archlinux ;;
   esac
 else
   case "$cmd" in

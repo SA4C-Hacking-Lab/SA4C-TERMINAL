@@ -8,7 +8,7 @@ fi
 if [ "$mode" = bn ]; then
 cat <<'EOF'
 SA4C-TERMINAL দ্রুত সাহায্য
-  alpine | ubuntu | debian | kali | fedora | parrot     ইনস্টল করা Linux পরিবেশে ঢুকুন
+  alpine | ubuntu | debian | kali | fedora | parrot | archlinux     ইনস্টল করা Linux পরিবেশে ঢুকুন
   ns                                  Kali খোলার দ্রুত শর্টকাট
   kali --root                         PRoot সিমুলেটেড-রুট সেশন (Android root নয়)
   sa use <distro>                     প্যাকেজ টার্গেট বাছুন
@@ -45,7 +45,7 @@ EOF
 else
 cat <<'EOF'
 SA4C-TERMINAL quick help
-  alpine | ubuntu | debian | kali | fedora | parrot     enter an installed Linux environment
+  alpine | ubuntu | debian | kali | fedora | parrot | archlinux     enter an installed Linux environment
   ns                                  quick shortcut to open Kali
   kali --root                         open a PRoot simulated-root session (not Android root)
   sa use <distro>                     choose package target

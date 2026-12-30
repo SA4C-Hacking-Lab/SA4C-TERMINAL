@@ -15,6 +15,7 @@ enum class Distro(val id: String, val title: String, val minFreeMb: Long, val lo
   KALI("kali", "Kali Linux", 2500, "/bin/bash"),
   FEDORA("fedora", "Fedora", 900, "/bin/bash"),
   PARROT("parrot", "Parrot OS", 1500, "/bin/bash"),
+  ARCH("archlinux", "Arch Linux", 2000, "/bin/bash"),
 }
 
 /** One installable version of a distribution. */
@@ -29,6 +30,7 @@ val Distro.releases: List<LinuxRelease>
       Distro.DEBIAN -> listOf(LinuxRelease("trixie", "13 Trixie"), LinuxRelease("bookworm", "12 Bookworm"))
       Distro.FEDORA -> listOf(LinuxRelease("latest", "Latest"))
       Distro.PARROT -> listOf(LinuxRelease("latest", "Latest (core)"))
+      Distro.ARCH -> listOf(LinuxRelease("rolling", "Rolling (latest after update)"))
       Distro.KALI -> KaliRootfsVariant.values().map { LinuxRelease(it.id, "${it.title} (~${it.minFreeMb / 1000} GB free)") }
     }
 
@@ -91,6 +93,22 @@ object RootfsResolver {
    */
   fun debianLayerDigest(manifestJson: String): String? =
     Regex(""""layers"\s*:\s*\[\s*\{[^}]*"digest"\s*:\s*"sha256:([0-9a-fA-F]{64})"""").find(manifestJson)?.groupValues?.get(1)?.lowercase()
+
+  /**
+   * Arch rootfs tarballs published for Termux's proot-distro (Arch Linux ARM on ARM, Arch on x86_64).
+   * Checksums are pinned from its archlinux plug-in (v4.38.0). `pacman -Syu` brings it up to date.
+   */
+  fun arch(debianArch: String): RootfsSource? {
+    val (name, sha) =
+      when (debianArch) {
+        "arm64" -> "aarch64" to "718151cc4adad701223c689a7e4690cb7710b7b16e9b23617b671856ff04d563"
+        "armhf" -> "arm" to "abc5d7d135db40a9e27a724553101b6ea13341e084cbb8b1d38befd9088f88bc"
+        "amd64" -> "x86_64" to "ebff09d2603f25205f1d8a2bd05b132fde571dd32f2ee58638f3a8dd8735282d"
+        else -> return null
+      }
+    val file = "archlinux-$name-pd-v4.37.0.tar.xz"
+    return RootfsSource("https://easycli.sh/proot-distro/$file", file, sha, xz = true, stripComponents = 1)
+  }
 
   /** First 64/128-hex token of a checksum file, or null. */
   fun firstHash(text: String, length: Int): String? =

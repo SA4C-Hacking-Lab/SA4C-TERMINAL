@@ -58,7 +58,7 @@ class LinuxInstaller(private val context: Context) {
   }
 
   private val SCRIPTS = listOf(
-    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "fedora", "parrot", "ns", "apk", "pkg", "sa", "SA", "apt", "apt-get", "sa4c-api",
+    "sa4c-distro", "alpine", "ubuntu", "debian", "kali", "fedora", "parrot", "archlinux", "ns", "apk", "pkg", "sa", "SA", "apt", "apt-get", "sa4c-api",
     "sa4c-torch", "sa4c-share", "sa4c-tasker", "sa4c-html", "sa4c-pkg", "sa-apps", "sa-shizuku", "sa-admin", "sa4c-vm", "sa4c-vm-guest", "sa4c-backup", "sa4c-restore", "sa4c-help",
     "sa4c-clipboard-get", "sa4c-clipboard-set", "sa4c-toast", "sa4c-vibrate", "sa4c-battery-status", "sa4c-notification",
     "sa4c-open", "sa4c-open-url", "sa4c-wake-lock", "sa4c-wake-unlock", "sa4c-setup-storage", "sa4c-info",
@@ -324,6 +324,7 @@ class LinuxInstaller(private val context: Context) {
         RootfsResolver.debian(arch.debian, hash, suite)
       }
       Distro.FEDORA, Distro.PARROT -> throw IOException("${distro.title} is installed from its container image.")
+      Distro.ARCH -> RootfsResolver.arch(arch.debian) ?: throw IOException("No Arch Linux image for ${arch.debian}.")
       Distro.KALI ->
         RootfsResolver.kaliFromSums(fetchText(RootfsResolver.KALI_BASE + "SHA256SUMS"), arch.debian, variant)
           ?: throw IOException("Kali checksum not found - install stopped.")
@@ -372,7 +373,18 @@ class LinuxInstaller(private val context: Context) {
     } catch (_: Exception) {
       // optional helper
     }
-    if (distro != Distro.ALPINE && distro != Distro.FEDORA) {
+    if (distro == Distro.ARCH) {
+      // pacman's download user, sandbox and free-space check all fail under proot.
+      val conf = File(root, "etc/pacman.conf")
+      if (conf.isFile) {
+        val text =
+          conf.readText()
+            .replace(Regex("(?m)^(DownloadUser|CheckSpace|DisableSandbox).*\\n"), "")
+            .replace("[options]", "[options]\nDisableSandbox")
+        conf.writeText(text)
+      }
+    }
+    if (distro != Distro.ALPINE && distro != Distro.FEDORA && distro != Distro.ARCH) {
       // apt drops privileges to the _apt user, which proot cannot emulate; run it as root instead.
       write("etc/apt/apt.conf.d/99-sa4c-proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
     }

@@ -5,7 +5,9 @@ cmd="${1:-start}"
 if [ "$cmd" = "stop" ]; then vncserver -kill :1 2>/dev/null || true; echo "stopped"; exit 0; fi
 if ! command -v vncserver >/dev/null 2>&1 || ! command -v startxfce4 >/dev/null 2>&1; then
   echo "Installing desktop packages (large download)..."
-  if command -v apk >/dev/null 2>&1; then
+  if command -v pacman >/dev/null 2>&1; then
+    pacman -Syu --needed --noconfirm xfce4 xfce4-terminal tigervnc dbus ttf-dejavu
+  elif command -v apk >/dev/null 2>&1; then
     apk update && apk add xfce4 xfce4-terminal tigervnc dbus-x11 font-dejavu perl
   else
     apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y xfce4 xfce4-terminal tigervnc-standalone-server dbus-x11

@@ -1,8 +1,8 @@
 #!/system/bin/sh
-# sa4c-restore <alpine|ubuntu|debian|kali|fedora|parrot> <backup.tar.gz>
+# sa4c-restore <alpine|ubuntu|debian|kali|fedora|parrot|archlinux> <backup.tar.gz>
 # Validates and extracts to staging before swapping; preserves the previous rootfs.
 d="$1"; f="$2"
-case "$d" in alpine|ubuntu|debian|kali|fedora|parrot) ;; *) echo "usage: sa4c-restore <alpine|ubuntu|debian|kali|fedora|parrot> <backup.tar.gz>" >&2; exit 2 ;; esac
+case "$d" in alpine|ubuntu|debian|kali|fedora|parrot|archlinux) ;; *) echo "usage: sa4c-restore <alpine|ubuntu|debian|kali|fedora|parrot|archlinux> <backup.tar.gz>" >&2; exit 2 ;; esac
 [ -n "$f" ] && [ -f "$f" ] || { echo "Backup file not found." >&2; exit 2; }
 [ ! -L "$f" ] || { echo "Backup file must not be a symbolic link." >&2; exit 2; }
 ROOT="$(dirname "$SA4C_PREFIX")/distro/$d"

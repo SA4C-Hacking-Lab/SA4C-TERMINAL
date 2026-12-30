@@ -1,0 +1,3 @@
+#!/system/bin/sh
+# archlinux - enter or run a command inside Arch Linux (via proot)
+exec "$SA4C_PREFIX/bin/sa4c-distro" archlinux "$@"
