@@ -104,6 +104,26 @@ internal val ffufGroups: List<Pair<String, List<FfufOption>>> = listOf(
   """),
 )
 
+/**
+ * Flags that genuinely contradict each other — matching and filtering the same criterion, aliases of the
+ * same thing (-b/-cookie, -d/-data…), or opposite verbosity (-s/-v). Picking one disables (greys out) the
+ * other so the run can't quietly ignore one of them.
+ */
+internal val ffufConflicts: Map<String, Set<String>> = buildMap {
+  fun pair(vararg flags: String) {
+    flags.forEach { f -> this[f] = (this[f].orEmpty() + flags.filter { it != f }).toSet() }
+  }
+  pair("-mc", "-fc")
+  pair("-ml", "-fl")
+  pair("-mr", "-fr")
+  pair("-ms", "-fs")
+  pair("-mt", "-ft")
+  pair("-mw", "-fw")
+  pair("-s", "-v")
+  pair("-b", "-cookie")
+  pair("-d", "-data", "-data-ascii", "-data-binary")
+}
+
 /** Name, Bangla label, suggested target ending, options. */
 internal class FfufProfile(val name: String, val path: String, val options: Map<String, String>)
 

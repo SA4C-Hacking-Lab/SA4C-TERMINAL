@@ -27,8 +27,10 @@ internal fun parseFfufHit(line: String, decode: (String) -> String): FfufHit? {
 
 internal fun ffufCsv(hits: List<FfufHit>): String {
   fun cell(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
-  return "input,status,size,words,lines,ms,url,redirect,type,scraper,resultfile\n" + hits.joinToString("\n") {
-    listOf(cell(it.input), it.status, it.length, it.words, it.lines, it.ms, cell(it.url), cell(it.redirect), cell(it.type), cell(it.scraper), cell(it.resultFile)).joinToString(",")
+  val stamp = java.text.SimpleDateFormat("yyyy-MM-dd,HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+  val (date, time) = stamp.split(",")
+  return "date,time,tool,input,status,size,words,lines,ms,url,redirect,type,scraper,resultfile\n" + hits.joinToString("\n") {
+    listOf(cell(date), cell(time), cell("ffuf"), cell(it.input), it.status, it.length, it.words, it.lines, it.ms, cell(it.url), cell(it.redirect), cell(it.type), cell(it.scraper), cell(it.resultFile)).joinToString(",")
   }
 }
 
@@ -48,11 +50,5 @@ internal fun ffufProblem(args: List<String>): Pair<String, String>? {
   }
   val url = args.getOrNull(args.indexOf("-u") + 1).orEmpty()
   if ("-recursion" in args && !url.endsWith("FUZZ")) return "রিকার্সনের জন্য URL-এর শেষে FUZZ থাকতে হবে।" to "Recursion needs a URL ending in FUZZ."
-  args.indices.filter { args[it] == "-X" && it + 1 < args.size }.map { args[it + 1] }.forEach {
-    if (!Regex("^[A-Za-z]+$").matches(it)) return "-X একটা HTTP মেথড (GET, POST...) হতে হবে, \"$it\" না।" to "-X must be an HTTP method (GET, POST...), not \"$it\"."
-  }
-  args.indices.filter { args[it] == "-H" && it + 1 < args.size }.map { args[it + 1] }.forEach {
-    if (':' !in it) return "-H এর ফরম্যাট \"Header: value\", \"$it\" না।" to "-H must be \"Header: value\", not \"$it\"."
-  }
   return null
 }

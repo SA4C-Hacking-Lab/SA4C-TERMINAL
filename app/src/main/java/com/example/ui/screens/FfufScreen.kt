@@ -78,11 +78,28 @@ fun FfufScreen(onTerminal: (String) -> Unit) {
   fun t(bn: String, en: String) = if (bangla) bn else en
   val words = remember(version) { folder.listFiles().orEmpty().filter { it.isFile }.sortedBy { it.name } }
 
+  // Protocol category: which kind of target this is. "Auto" reads it from what's typed in the target box.
+  var protocol by rememberSaveable { mutableStateOf("Auto") }
+  fun detectProtocol(url: String): String = when {
+    url.startsWith("ftp://", true) -> "FTP"
+    url.startsWith("smb://", true) || url.startsWith("\\\\") -> "SMB"
+    url.startsWith("https://", true) -> "HTTPS"
+    else -> "HTTP"
+  }
+  val effectiveProtocol = if (protocol == "Auto") detectProtocol(target) else protocol
+  val isWebTarget = effectiveProtocol == "HTTP" || effectiveProtocol == "HTTPS"
+  fun targetHint() = when (effectiveProtocol) {
+    "FTP" -> t("ftp://192.168.1.10 (বা শুধু আইপি/ডোমেইন)", "ftp://192.168.1.10 (or just the IP/host)")
+    "SMB" -> t("smb://192.168.1.10 বা \\\\192.168.1.10\\share", "smb://192.168.1.10 or \\\\192.168.1.10\\share")
+    "HTTPS" -> "https://example.com/FUZZ"
+    else -> "http://example.com/FUZZ"
+  }
+
   fun addList(file: File) {
     lists = (lists.lines().filter { it.isNotBlank() } + file.path).distinct().joinToString("\n")
   }
 
-  fun download(path: String) {
+  fun downloadInto(path: String, assign: (File) -> Unit) {
     message = t("ডাউনলোড হচ্ছে…", "Downloading…")
     scope.launch {
       val result = withContext(Dispatchers.IO) {
@@ -93,8 +110,41 @@ fun FfufScreen(onTerminal: (String) -> Unit) {
           File(folder, path.substringAfterLast('/')).also { part.renameTo(it) }
         }
       }
-      result.onSuccess { addList(it); version++; message = "" }.onFailure { message = it.message.orEmpty() }
+      result.onSuccess { assign(it); version++; message = "" }.onFailure { message = it.message.orEmpty() }
     }
+  }
+
+  fun download(path: String) = downloadInto(path) { addList(it) }
+
+  // FTP/SMB login brute-force (via Hydra, run in the terminal — this is Kali-only ground).
+  var credUser by rememberSaveable { mutableStateOf("") }
+  var credUserList by rememberSaveable { mutableStateOf("") }
+  var credPassList by rememberSaveable { mutableStateOf("") }
+  var credPort by rememberSaveable { mutableStateOf("") }
+  fun hydraArgs(): List<String> {
+    val host = target.trim()
+      .removePrefix("ftp://").removePrefix("smb://").removePrefix("http://").removePrefix("https://")
+      .removePrefix("\\\\").trimEnd('/')
+    val out = mutableListOf("hydra")
+    if (credUserList.isNotBlank()) out.addAll(listOf("-L", credUserList)) else out.addAll(listOf("-l", credUser.trim()))
+    out.addAll(listOf("-P", credPassList))
+    if (credPort.isNotBlank()) out.addAll(listOf("-s", credPort.trim()))
+    out.add(host)
+    out.add(if (effectiveProtocol == "SMB") "smb" else "ftp")
+    return out
+  }
+  fun credProblem(): Pair<String, String>? = when {
+    target.isBlank() -> "হোস্ট/আইপি লিখুন" to "Enter a host/IP"
+    credPassList.isBlank() -> "পাসওয়ার্ড তালিকা বাছুন" to "Choose a password list"
+    credUser.isBlank() && credUserList.isBlank() -> "ইউজারনেম বা ইউজার তালিকা দিন" to "Give a username or a user list"
+    else -> null
+  }
+  val hydraRunning = HydraJobs.list.any { it.running }
+  fun startBruteForce() {
+    recent = (listOf(target.trim()) + recent).distinct().take(8)
+    prefs.edit().putString("targets", recent.joinToString("\n")).apply()
+    val args = hydraArgs()
+    HydraJobs.start(context.applicationContext, args.joinToString(" ") { ffufQuoted(it) }, effectiveProtocol, args)
   }
 
   fun arguments(): List<String> {
@@ -134,16 +184,69 @@ fun FfufScreen(onTerminal: (String) -> Unit) {
     Text("⚡ FFuf", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     LanguageChips(bangla) { bangla = it }
 
-    if (!ffuf.canExecute()) {
+    Text(t("প্রোটোকল", "Protocol"), color = Color.White, fontSize = 13.sp)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      listOf("Auto" to t("স্বয়ংক্রিয়", "Auto"), "HTTP" to "HTTP", "HTTPS" to "HTTPS", "FTP" to "FTP", "SMB" to "SMB").forEach { (code, label) ->
+        FilterChip(protocol == code, { protocol = code }, { Text(label) })
+      }
+    }
+    OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true,
+      label = { Text(t("টার্গেট (হোস্ট/URL, ওয়েবে FUZZ বসান)", "Target (host/URL, add FUZZ for web)")) },
+      placeholder = { Text(targetHint(), color = Color(0xFF64748B)) })
+    if (recent.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      recent.forEach { r -> FilterChip(target == r, { target = r }, { Text(r) }) }
+    }
+
+    if (!isWebTarget) {
+      Text(t("লগইন পাসওয়ার্ড ব্রুটফোর্স (Hydra দিয়ে, টার্মিনালে চলবে)", "Login brute-force (via Hydra, runs in the terminal)"), color = Color.White, fontSize = 13.sp)
+      OutlinedTextField(credUser, { credUser = it }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(t("ইউজারনেম", "Username")) },
+        placeholder = { Text(t("খালি রাখলে নিচের ইউজার তালিকা ব্যবহার হবে", "Leave blank to use the user list below"), color = Color(0xFF64748B)) })
+      Row(Modifier.horizontalScroll(rememberScrollState())) {
+        TextButton(onClick = { picking = "-CREDUSER" }) { Text(t("📂 ইউজার তালিকা", "📂 User list")) }
+        TextButton(onClick = { downloadInto("Usernames/top-usernames-shortlist.txt") { credUserList = it.path } }) { Text("⬇ usernames") }
+      }
+      if (credUserList.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(credUserList, color = Color(0xFF94A3B8), fontSize = 11.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = { credUserList = "" }) { Text("✕") }
+      }
+      Row(Modifier.horizontalScroll(rememberScrollState())) {
+        TextButton(onClick = { picking = "-CREDPASS" }) { Text(t("📂 পাসওয়ার্ড তালিকা", "📂 Password list")) }
+        TextButton(onClick = { downloadInto("Passwords/Common-Credentials/xato-net-10-million-passwords-1000.txt") { credPassList = it.path } }) { Text("⬇ passwords") }
+      }
+      if (credPassList.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(credPassList, color = Color(0xFF94A3B8), fontSize = 11.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = { credPassList = "" }) { Text("✕") }
+      }
+      OutlinedTextField(credPort, { credPort = it }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(t("পোর্ট (ঐচ্ছিক)", "Port (optional)")) },
+        placeholder = { Text(if (effectiveProtocol == "SMB") "445" else "21", color = Color(0xFF64748B)) })
+      if (message.isNotEmpty()) Text(message, color = Color(0xFFFDE047), fontSize = 13.sp)
+      val cp = credProblem()
+      cp?.let { Text("⚠ " + t(it.first, it.second), color = Color(0xFFFDE047), fontSize = 13.sp) }
+      Button(onClick = { startBruteForce() }, enabled = cp == null, modifier = Modifier.fillMaxWidth()) {
+        Text(if (hydraRunning) t("▶ আরেকটি শুরু", "▶ Start another") else t("▶ ব্রুটফোর্স শুরু", "▶ Start brute-force"))
+      }
+      Row {
+        TextButton(onClick = { onTerminal("sa4c-tool hydra") }) { Text(t("Hydra ইনস্টল না থাকলে এখানে চাপুন", "Tap here if Hydra isn't installed")) }
+        TextButton(enabled = cp == null, onClick = { onTerminal(hydraArgs().joinToString(" ") { ffufQuoted(it) }) }) { Text(t(">_ টার্মিনালে চালান", ">_ Run in terminal")) }
+      }
+      if (hydraRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
+      HydraJobs.list.forEach { job ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f).clickable { HydraJobs.current = job }) {
+            Text((if (HydraJobs.current == job) "● " else "○ ") + job.status + "  " + job.title, color = Color.White, fontSize = 12.sp, maxLines = 2)
+          }
+          TextButton(onClick = { if (job.running) HydraJobs.stop(job) else { if (HydraJobs.current == job) HydraJobs.current = null; HydraJobs.list.remove(job) } }) {
+            Text(if (job.running) t("থামাও", "Cancel") else "✕")
+          }
+        }
+      }
+      HydraResults(bangla)
+    } else if (!ffuf.canExecute()) {
       Text(t("FFuf এখনো ইনস্টল করা নেই। টার্মিনালে সোর্স থেকে বিল্ড হবে, কয়েক মিনিট লাগে। শেষ হলে এই স্ক্রিনে ফিরে আসুন।", "FFuf is not installed. It builds in the terminal for a few minutes; then come back."), color = Color.White)
       Button(onClick = { onTerminal("sa4c-tool ffuf") }) { Text(t("অনুমতি দিন ও ইনস্টল করুন", "Allow and install")) }
     } else {
-      OutlinedTextField(target, { target = it }, Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text(t("টার্গেট URL (FUZZ বসান)", "Target URL (with FUZZ)")) })
-      if (recent.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        recent.forEach { r -> FilterChip(target == r, { target = r }, { Text(r) }) }
-      }
-
       OutlinedTextField(lists, { lists = it }, Modifier.fillMaxWidth(),
         label = { Text(t("শব্দতালিকা (প্রতি লাইনে একটা, পথ:KEYWORD)", "Word lists (one per line, path:KEYWORD)")) })
       Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -152,6 +255,7 @@ fun FfufScreen(onTerminal: (String) -> Unit) {
         TextButton(onClick = { download("Discovery/Web-Content/common.txt") }) { Text("⬇ common") }
         TextButton(onClick = { download("Discovery/Web-Content/raft-medium-directories.txt") }) { Text("⬇ directories") }
         TextButton(onClick = { download("Discovery/DNS/subdomains-top1million-5000.txt") }) { Text("⬇ subdomains") }
+        TextButton(onClick = { download("Passwords/Common-Credentials/xato-net-10-million-passwords-1000.txt") }) { Text("⬇ passwords") }
       }
       Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         words.forEach { f -> FilterChip(f.path in lists.lines(), { if (f.path in lists.lines()) lists = lists.lines().filter { it != f.path }.joinToString("\n") else addList(f) }, { Text(f.name) }) }
@@ -188,12 +292,24 @@ fun FfufScreen(onTerminal: (String) -> Unit) {
         ffufGroups.forEachIndexed { i, g -> Tab(tab == i, { tab = i }, text = { Text(g.first) }) }
       }
       ffufGroups[tab].second.forEach { o ->
-        fun toggle() { if (o.flag in chosen) chosen.remove(o.flag) else chosen[o.flag] = "" }
+        val base = o.flag.substringBefore(' ')
+        val conflicts = ffufConflicts[base].orEmpty()
+        val blockedBy = chosen.keys.map { it.substringBefore(' ') }.firstOrNull { it in conflicts }
+        val locked = o.flag !in chosen && blockedBy != null
+        fun toggle() {
+          if (o.flag in chosen) chosen.remove(o.flag)
+          else {
+            // A flag that would contradict this one is cleared automatically, never silently ignored.
+            if (conflicts.isNotEmpty()) chosen.keys.filter { it.substringBefore(' ') in conflicts }.toList().forEach { chosen.remove(it) }
+            chosen[o.flag] = ""
+          }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Checkbox(o.flag in chosen, { toggle() })
-          Column(Modifier.clickable { toggle() }) {
-            Text(t(o.bn, o.en), color = Color.White, fontSize = 13.sp)
-            Text(o.flag.replace("§", "…"), color = Color(0xFF67E8F9), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+          Checkbox(o.flag in chosen, { toggle() }, enabled = !locked)
+          Column(Modifier.clickable(enabled = !locked) { toggle() }) {
+            Text(t(o.bn, o.en), color = if (locked) Color(0xFF475569) else Color.White, fontSize = 13.sp)
+            Text(o.flag.replace("§", "…"), color = if (locked) Color(0xFF475569) else Color(0xFF67E8F9), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+            if (locked) Text(t("⚠ $blockedBy এর সাথে চলবে না", "⚠ Conflicts with $blockedBy"), color = Color(0xFFFDE047), fontSize = 10.sp)
           }
         }
         if (o.needsValue && o.flag in chosen) {
@@ -216,26 +332,31 @@ fun FfufScreen(onTerminal: (String) -> Unit) {
     }
 
     if (picking.isNotEmpty()) Sa4cFilePicker(bangla, { picking = "" }) { file ->
-      if (picking == "-w") { addList(file); version++ } else chosen[picking] = file.path
+      when (picking) {
+        "-w" -> { addList(file); version++ }
+        "-CREDUSER" -> credUserList = file.path
+        "-CREDPASS" -> credPassList = file.path
+        else -> chosen[picking] = file.path
+      }
       picking = ""
     }
 
-    if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
-    FfufJobs.list.forEach { job ->
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).clickable { FfufJobs.current = job }) {
-          Text((if (FfufJobs.current == job) "● " else "○ ") + job.status + "  " + job.title, color = Color.White, fontSize = 12.sp, maxLines = 2)
-          if (job.running) Text(job.progress, color = Color(0xFF94A3B8), fontSize = 11.sp)
-        }
-        TextButton(onClick = { if (job.running) FfufJobs.stop(job) else { if (FfufJobs.current == job) FfufJobs.current = null; FfufJobs.list.remove(job) } }) {
-          Text(if (job.running) t("থামাও", "Cancel") else "✕")
+    if (isWebTarget) {
+      if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
+      FfufJobs.list.forEach { job ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f).clickable { FfufJobs.current = job }) {
+            Text((if (FfufJobs.current == job) "● " else "○ ") + job.status + "  " + job.title, color = Color.White, fontSize = 12.sp, maxLines = 2)
+            if (job.running) Text(job.progress, color = Color(0xFF94A3B8), fontSize = 11.sp)
+          }
+          TextButton(onClick = { if (job.running) FfufJobs.stop(job) else { if (FfufJobs.current == job) FfufJobs.current = null; FfufJobs.list.remove(job) } }) {
+            Text(if (job.running) t("থামাও", "Cancel") else "✕")
+          }
         }
       }
+      FfufResults(bangla) { target = it; manual = null }
+      TextButton(onClick = { onTerminal("sa4c-tool ffuf") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     }
-
-    FfufResults(bangla) { target = it; manual = null }
-    TextButton(onClick = { onTerminal("sa4c-tool ffuf") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের বা অনুমতি পাওয়া সাইট পরীক্ষা করুন।", "Test only sites you own or may test."), color = Color(0xFF94A3B8), fontSize = 11.sp)
-    if (ffuf.canExecute()) com.example.ui.ToolUninstallControl("ffuf", "pkg uninstall -y ffuf", bangla, onTerminal)
   }
 }
