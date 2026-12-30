@@ -210,14 +210,19 @@ fun NmapScreen(onTerminal: (String) -> Unit) {
       }
       nmapGroups[tab].second.forEach { o ->
         val usable = root || !o.root
+        val blocked = isFlagBlocked(o.flag, chosen.keys, nmapConflictGroups)
+        val enabled = usable && !blocked
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Checkbox(o.flag in chosen && usable, { on -> if (on) chosen[o.flag] = "" else chosen.remove(o.flag) }, enabled = usable)
+          Checkbox(o.flag in chosen && enabled, { on -> if (on) chosen[o.flag] = "" else chosen.remove(o.flag) }, enabled = enabled)
           Column {
-            Text(t(o.bn, o.en) + if (usable) "" else t("  (রুট লাগবে)", "  (needs root)"), color = if (usable) Color.White else Color.Gray, fontSize = 13.sp)
+            Text(
+              t(o.bn, o.en) + if (!usable) t("  (রুট লাগবে)", "  (needs root)") else if (blocked) t("  (অন্য স্ক্যান-টাইপের সাথে চলে না)", "  (conflicts with chosen scan type)") else "",
+              color = if (enabled) Color.White else Color.Gray, fontSize = 13.sp,
+            )
             Text(o.flag.replace("§", "…"), color = Color(0xFF67E8F9), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
           }
         }
-        if (o.needsValue && usable && o.flag in chosen) {
+        if (o.needsValue && enabled && o.flag in chosen) {
           OutlinedTextField(chosen[o.flag].orEmpty(), { chosen[o.flag] = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(t("মান লিখুন", "Value")) })
         }

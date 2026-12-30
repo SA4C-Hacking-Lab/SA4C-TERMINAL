@@ -17,6 +17,30 @@ internal fun parseAircrackList(log: String): List<AircrackAp> {
     .distinctBy { it.bssid }.toList()
 }
 
+/**
+ * Checks a picked file's first bytes against the known pcap/pcapng magic numbers (a .cap file is
+ * just pcap format under another extension). Returns a Bangla/English warning when the file is
+ * clearly something else — e.g. a PCAPdroid CSV export, which lists connections as text and has no
+ * captured frames for aircrack-ng to read — or null when the file looks like a real capture (or is
+ * unreadable, in which case we let the tool itself report the problem rather than guess).
+ */
+internal fun captureFormatProblem(file: File): Pair<String, String>? {
+  val head = runCatching {
+    file.inputStream().use { input ->
+      val buf = ByteArray(4)
+      var read = 0
+      while (read < 4) { val n = input.read(buf, read, 4 - read); if (n <= 0) break; read += n }
+      if (read == 4) buf else null
+    }
+  }.getOrNull() ?: return null
+  val magic = (0 until 4).fold(0L) { acc, i -> (acc shl 8) or (head[i].toLong() and 0xFF) }
+  // Classic pcap (big/little-endian, micro/nanosecond) and pcapng's block-type magic.
+  val pcapMagics = setOf(0xa1b2c3d4L, 0xd4c3b2a1L, 0xa1b23c4dL, 0x4d3cb2a1L, 0x0a0d0d0aL)
+  if (magic in pcapMagics) return null
+  return "এই ফাইলটা আসল .cap/.pcap handshake ক্যাপচার মনে হচ্ছে না — সম্ভবত এটা PCAPdroid-এর CSV/টেক্সট এক্সপোর্ট, যাতে প্যাকেট থাকে না। PCAPdroid থেকে পুরো .pcap ফাইল এক্সপোর্ট করে সেটা বাছুন।" to
+    "This doesn't look like a real .cap/.pcap handshake capture — it may be a PCAPdroid CSV/text export, which has no actual packets. Export a full .pcap from PCAPdroid and pick that instead."
+}
+
 internal data class AircrackCrackResult(val found: Boolean, val key: String, val notInDictionary: Boolean)
 
 internal fun parseAircrackCrack(log: String): AircrackCrackResult {

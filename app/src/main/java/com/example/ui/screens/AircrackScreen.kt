@@ -60,6 +60,7 @@ fun AircrackScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
   val aps = remember(log) { parseAircrackList(log) }
   val crack = remember(log) { if ("aircrack-ng -b" in (job?.title.orEmpty())) parseAircrackCrack(log) else null }
   val kaliPath = remember(picked) { picked?.let { kaliPathFor(context, File(it)) } }
+  val captureProblem = remember(picked) { picked?.let { captureFormatProblem(File(it)) } }
 
   fun run(title: String, command: String, stdin: String?) = AircrackJobs.start(context.applicationContext, title, kali, command, stdin)
 
@@ -75,7 +76,7 @@ fun AircrackScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
     run("aircrack-ng -b $bssid ${shQuote(path)}", "aircrack-ng -b $bssid -w ${shQuote(wordlist.trim())} ${shQuote(path)}", "1\n")
   }
 
-  val problem = aircrackProblem(kaliPath, bssid, wordlist)
+  val problem = captureProblem ?: aircrackProblem(kaliPath, bssid, wordlist)
 
   Column(
     modifier = Modifier.fillMaxSize().background(Color.Black).verticalScroll(rememberScrollState()).padding(12.dp),
@@ -114,7 +115,8 @@ fun AircrackScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
           color = Color(0xFFFDE047), fontSize = 12.sp,
         )
       }
-      Button(onClick = { listNetworks() }, enabled = !running && kaliPath != null, modifier = Modifier.fillMaxWidth()) {
+      captureProblem?.let { Text("⚠ " + t(it.first, it.second), color = Color(0xFFF87171), fontSize = 12.sp) }
+      Button(onClick = { listNetworks() }, enabled = !running && kaliPath != null && captureProblem == null, modifier = Modifier.fillMaxWidth()) {
         Text(t("🔎 ফাইল দেখুন (নেটওয়ার্ক/হ্যান্ডশেক তালিকা)", "🔎 View file (list networks/handshakes)"))
       }
 
