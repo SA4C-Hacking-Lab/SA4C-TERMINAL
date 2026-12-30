@@ -143,6 +143,7 @@ fun WiresharkScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
     WiresharkResults(log, packets, reportLabel, bangla)
     TextButton(onClick = { onTerminal("kali sh -c \"cd /sa4c-home && bash\"") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের বা অনুমতি পাওয়া ট্রাফিকের ক্যাপচার বিশ্লেষণ করুন।", "Only analyze captures of your own or authorized traffic."), color = Color(0xFFFDE047), fontSize = 11.sp)
+    com.example.ui.ToolUninstallControl("Wireshark", "SA4C_DISTRO=kali sa4c-pkg remove wireshark", bangla, onTerminal)
   }
 
   if (showPicker) Sa4cFilePicker(bangla, onDismiss = { showPicker = false }) { file -> picked = file.absolutePath; showPicker = false }

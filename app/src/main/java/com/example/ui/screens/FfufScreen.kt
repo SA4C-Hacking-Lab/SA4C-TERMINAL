@@ -236,5 +236,6 @@ fun FfufScreen(onTerminal: (String) -> Unit) {
     FfufResults(bangla) { target = it; manual = null }
     TextButton(onClick = { onTerminal("sa4c-tool ffuf") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের বা অনুমতি পাওয়া সাইট পরীক্ষা করুন।", "Test only sites you own or may test."), color = Color(0xFF94A3B8), fontSize = 11.sp)
+    com.example.ui.ToolUninstallControl("ffuf", "pkg uninstall -y ffuf", bangla, onTerminal)
   }
 }

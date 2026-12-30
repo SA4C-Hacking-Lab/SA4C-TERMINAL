@@ -205,7 +205,9 @@ fun Sa4cMenu(
     QuickActions(
       installedDistros = shellVm.installedDistros,
       onRunNative = { shellVm.runInNewTab("sa4c-quick $it"); onTerminal() },
-      onRunInDistro = { distro, cmd -> shellVm.runInNewTab("${distro.id} sh -c \"$cmd\""); onTerminal() },
+      // apt/apk/dnf install needs root; the normal login inside a distro is the unprivileged
+      // "sa4c" user, so without --root every install used to fail with "requires superuser privilege".
+      onRunInDistro = { distro, cmd -> shellVm.runInNewTab("${distro.id} --root sh -c \"$cmd\""); onTerminal() },
     )
     InstalledLinux(shellVm, onOpen = { shellVm.runInNewTab(it.id); onTerminal() })
     MenuButton("🐧  Install Linux (optional): Kali, Ubuntu, Debian, Alpine", Green) { chooser = "all" }

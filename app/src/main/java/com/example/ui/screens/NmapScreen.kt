@@ -210,19 +210,14 @@ fun NmapScreen(onTerminal: (String) -> Unit) {
       }
       nmapGroups[tab].second.forEach { o ->
         val usable = root || !o.root
-        val blocked = isFlagBlocked(o.flag, chosen.keys, nmapConflictGroups)
-        val enabled = usable && !blocked
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Checkbox(o.flag in chosen && enabled, { on -> if (on) chosen[o.flag] = "" else chosen.remove(o.flag) }, enabled = enabled)
+          Checkbox(o.flag in chosen && usable, { on -> if (on) chosen[o.flag] = "" else chosen.remove(o.flag) }, enabled = usable)
           Column {
-            Text(
-              t(o.bn, o.en) + if (!usable) t("  (রুট লাগবে)", "  (needs root)") else if (blocked) t("  (অন্য স্ক্যান-টাইপের সাথে চলে না)", "  (conflicts with chosen scan type)") else "",
-              color = if (enabled) Color.White else Color.Gray, fontSize = 13.sp,
-            )
+            Text(t(o.bn, o.en) + if (usable) "" else t("  (রুট লাগবে)", "  (needs root)"), color = if (usable) Color.White else Color.Gray, fontSize = 13.sp)
             Text(o.flag.replace("§", "…"), color = Color(0xFF67E8F9), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
           }
         }
-        if (o.needsValue && enabled && o.flag in chosen) {
+        if (o.needsValue && usable && o.flag in chosen) {
           OutlinedTextField(chosen[o.flag].orEmpty(), { chosen[o.flag] = it }, Modifier.fillMaxWidth(), singleLine = true,
             label = { Text(t("মান লিখুন", "Value")) })
         }
@@ -256,5 +251,6 @@ fun NmapScreen(onTerminal: (String) -> Unit) {
     NmapResults(NmapJobs.result, NmapJobs.output, folder, bangla) { scan, text -> NmapJobs.open(scan, text) }
     TextButton(onClick = { onTerminal("sa4c-tool nmap") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের বা অনুমতি পাওয়া নেটওয়ার্ক স্ক্যান করুন।", "Scan only networks you own or may test."), color = Color(0xFF94A3B8), fontSize = 11.sp)
+    com.example.ui.ToolUninstallControl("Nmap", "pkg uninstall -y nmap", bangla, onTerminal)
   }
 }

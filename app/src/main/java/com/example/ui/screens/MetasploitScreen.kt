@@ -18,8 +18,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,8 @@ import com.example.shell.NativeBootstrap
 import com.example.shell.ShellEnv
 import com.example.shell.ShellViewModel
 import com.example.ui.LanguageChips
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Metasploit, as a touch interface over msfconsole running inside the Kali proot. */
@@ -48,6 +52,41 @@ fun MetasploitScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
   val kali = remember { File(prefix, "bin/kali") }
   val installState by vm.installState.collectAsState()
   val kaliReady = Distro.KALI in vm.installedDistros
+  // Whether msfconsole actually runs inside this particular Kali install (Minimal doesn't ship
+  // it, Full normally does) can't be read with a plain File.exists() check: metasploit-framework's
+  // own binary is typically a symlink with an absolute target (e.g. into
+  // /usr/share/metasploit-framework/...), and Java's File API resolves an absolute symlink against
+  // the real Android filesystem, not against this rootfs — so it reports "missing" even when the
+  // Full image has it. Checking from inside the proot itself (same way msfconsole is actually
+  // launched) is the only way to get a real answer, so this runs `command -v msfconsole` through
+  // the same `kali` launcher MetasploitJobs uses, instead of guessing from a host-side file path.
+  var msfCheck by remember { mutableIntStateOf(-1) } // -1 checking, 0 absent, 1 present
+  var recheck by remember { mutableIntStateOf(0) }
+  LaunchedEffect(kaliReady, recheck) {
+    if (!kaliReady) return@LaunchedEffect
+    msfCheck = -1
+    val ok = withContext(Dispatchers.IO) {
+      runCatching {
+        val env = ShellEnv.build(context.applicationContext, native = true)
+        val builder = ProcessBuilder(kali.path, "sh", "-c", "command -v msfconsole >/dev/null 2>&1")
+          .redirectErrorStream(true)
+        builder.environment().clear()
+        env.forEach { builder.environment()[it.substringBefore('=')] = it.substringAfter('=') }
+        val p = builder.start()
+        p.outputStream.close()
+        p.inputStream.use { it.readBytes() }
+        p.waitFor() == 0
+      }.getOrDefault(false)
+    }
+    msfCheck = if (ok) 1 else 0
+  }
+  val msfChecking = kaliReady && msfCheck == -1
+  val msfReady = kaliReady && msfCheck == 1
+  // sa4c-pkg (= the "sa" package manager, same as the "pkg" / "Packages" screen uses) already
+  // knows to run apt as root inside the chosen distro, so this is the same install path as
+  // everything else in the app rather than a one-off apt-get call.
+  val msfInstallCmd = "SA4C_DISTRO=kali sa4c-pkg install metasploit-framework"
+  val msfUninstallCmd = "SA4C_DISTRO=kali sa4c-pkg remove metasploit-framework"
   var bangla by rememberSaveable { mutableStateOf(true) }
   fun t(bn: String, en: String) = if (bangla) bn else en
 
@@ -107,8 +146,32 @@ fun MetasploitScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
         else -> Unit
       }
       Button(onClick = { vm.installLinux(Distro.KALI) }, enabled = installState !is InstallState.Running) {
-        Text(t("Kali ইনস্টল করুন (ন্যূনতম)", "Install Kali (minimal)"))
+        Text(t("Kali ইনস্টল করুন", "Install Kali"))
       }
+    } else if (msfChecking) {
+      Text(t("msfconsole আছে কিনা Kali-এর ভেতরে গিয়ে পরীক্ষা করা হচ্ছে…", "Checking inside Kali for msfconsole…"), color = Color(0xFF94A3B8))
+      LinearProgressIndicator(Modifier.fillMaxWidth())
+    } else if (!msfReady) {
+      Text(
+        t(
+          "এই Kali ইনস্টলে Metasploit Framework (msfconsole) পাওয়া যায়নি — \"Minimal\" ইমেজে এটা আসে না (Full/NetHunter-এ সাধারণত থাকে)। আলাদা করে apt দিয়ে ইনস্টল করতে পারেন (~210 MB), অথবা ইতিমধ্যে ইনস্টল থাকলে নিচের বোতামে আবার চেক করুন।",
+          "msfconsole wasn't found inside this Kali install — the Minimal image doesn't ship it (Full/NetHunter usually does). You can install it separately via apt (~210 MB), or if it's already there, tap check again below.",
+        ),
+        color = Color.White,
+      )
+      Button(onClick = { onTerminal(msfInstallCmd) }, modifier = Modifier.fillMaxWidth()) {
+        Text(t("📥 Metasploit ইনস্টল করুন (apt)", "📥 Install Metasploit (apt)"))
+      }
+      TextButton(onClick = { recheck++ }) {
+        Text(t("↻ আবার চেক করুন", "↻ Check again"))
+      }
+      Text(
+        t(
+          "ইনস্টল টার্মিনালে চলবে (রুট মোডে, যেহেতু apt-এর জন্য রুট দরকার)। শেষ হলে এই পেজে ফিরে এসে উপরের বোতাম দিয়ে চেক করুন।",
+          "This runs in the terminal (as root — apt needs it). Once it finishes, come back and tap the button above to check again.",
+        ),
+        color = Color(0xFF94A3B8), fontSize = 12.sp,
+      )
     } else {
       OutlinedTextField(term, { term = it }, Modifier.fillMaxWidth(), singleLine = true,
         label = { Text(t("সার্চ করুন (যেমন smb, ftp, module path)", "Search (e.g. smb, ftp, a module path)")) })
@@ -183,5 +246,6 @@ fun MetasploitScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
       onPickTarget = { id -> sets["TARGET"] = id },
     )
     TextButton(onClick = { onTerminal("kali sh -c \"msfconsole\"") }) { Text(t(">_ টার্মিনালে খুলুন (ইন্টারঅ্যাকটিভ)", ">_ Open in terminal (interactive)")) }
+    com.example.ui.ToolUninstallControl("Metasploit", msfUninstallCmd, bangla, onTerminal)
   }
 }

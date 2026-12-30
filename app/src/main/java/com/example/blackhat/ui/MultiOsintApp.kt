@@ -15,12 +15,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Radar
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -48,17 +44,16 @@ import androidx.navigation.compose.rememberNavController
 import com.example.blackhat.model.AppCopy
 import com.example.blackhat.ui.screens.HistoryScreen
 import com.example.blackhat.ui.screens.ReconHubScreen
-import com.example.blackhat.ui.screens.SettingsScreen
-import com.example.blackhat.ui.screens.TerminalScreen
 import com.example.blackhat.ui.screens.ToolRunnerScreen
 import com.example.blackhat.ui.theme.MultiOsintTheme
 import com.example.blackhat.viewmodel.MainViewModel
 
 const val ROUTE_RECON_HUB = "recon_hub"
 const val ROUTE_TOOL_RUNNER = "tool_runner"
-const val ROUTE_TERMINAL = "terminal"
 const val ROUTE_HISTORY = "history"
-const val ROUTE_SETTINGS = "settings"
+// The Terminal and Settings tabs were removed: BlackHat OSINT no longer has its own terminal or
+// settings screen. Anything that used to open them now hands the command straight to the app's
+// one real terminal via [onTerminal], and settings live only in the main SA4C settings page.
 
 private data class TopLevelNavItem(
     val route: String,
@@ -69,7 +64,7 @@ private data class TopLevelNavItem(
 )
 
 @Composable
-fun MultiOsintApp(viewModel: MainViewModel) {
+fun MultiOsintApp(viewModel: MainViewModel, onTerminal: (String) -> Unit) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
@@ -78,10 +73,6 @@ fun MultiOsintApp(viewModel: MainViewModel) {
     val selectedScanMode by viewModel.selectedScanMode.collectAsStateWithLifecycle()
     val toolTargetInput by viewModel.toolTargetInput.collectAsStateWithLifecycle()
     val executionState by viewModel.executionState.collectAsStateWithLifecycle()
-    val terminalLines by viewModel.terminalLines.collectAsStateWithLifecycle()
-    val terminalCmdHistory by viewModel.terminalCommandHistory.collectAsStateWithLifecycle()
-    val isTerminalBusy by viewModel.isTerminalBusy.collectAsStateWithLifecycle()
-    val promptPath by viewModel.promptPath.collectAsStateWithLifecycle()
 
     val copy = AppCopy.forLang(settings.language)
     val navController = rememberNavController()
@@ -90,9 +81,7 @@ fun MultiOsintApp(viewModel: MainViewModel) {
 
     val topLevelItems = listOf(
         TopLevelNavItem(ROUTE_RECON_HUB, copy.navRecon, Icons.Rounded.Radar, Icons.Outlined.Radar, "nav_recon"),
-        TopLevelNavItem(ROUTE_TERMINAL, copy.navTerminal, Icons.Rounded.Terminal, Icons.Outlined.Terminal, "nav_terminal"),
         TopLevelNavItem(ROUTE_HISTORY, copy.navHistory, Icons.Rounded.History, Icons.Outlined.History, "nav_history"),
-        TopLevelNavItem(ROUTE_SETTINGS, copy.navSettings, Icons.Rounded.Settings, Icons.Outlined.Settings, "nav_settings"),
     )
 
     val navigateTopLevel: (String) -> Unit = { route ->
@@ -218,7 +207,9 @@ fun MultiOsintApp(viewModel: MainViewModel) {
                                         viewModel.openTool(tool)
                                         navController.navigate(ROUTE_TOOL_RUNNER)
                                     },
-                                    onOpenTerminal = { navigateTopLevel(ROUTE_TERMINAL) },
+                                    // There is no OSINT-only terminal any more — this opens the
+                                    // app's one real terminal tab instead.
+                                    onOpenTerminal = { onTerminal("") },
                                 )
                             }
 
@@ -234,27 +225,13 @@ fun MultiOsintApp(viewModel: MainViewModel) {
                                     onTargetChange = viewModel::updateToolTarget,
                                     onFillSample = viewModel::fillSampleTarget,
                                     onExecute = viewModel::executeSelectedTool,
+                                    // Runs in the main SA4C terminal now, not this app's own
+                                    // (now removed) terminal engine, so results land in the one
+                                    // terminal the person already uses everywhere else.
                                     onRunInTerminal = { commandLine ->
-                                        viewModel.submitTerminalCommand(commandLine)
                                         navController.popBackStack()
-                                        navigateTopLevel(ROUTE_TERMINAL)
+                                        onTerminal(commandLine)
                                     },
-                                    modifier = Modifier.imePadding(),
-                                )
-                            }
-
-                            composable(ROUTE_TERMINAL) {
-                                TerminalScreen(
-                                    language = settings.language,
-                                    promptPath = promptPath,
-                                    lines = terminalLines,
-                                    commandHistory = terminalCmdHistory,
-                                    isBusy = isTerminalBusy,
-                                    onSubmitCommand = viewModel::submitTerminalCommand,
-                                    onCancelTask = viewModel::cancelTerminalTask,
-                                    onAutocomplete = viewModel::autocompleteTerminalInput,
-                                    onClear = viewModel::clearTerminal,
-                                    fullLogText = viewModel::getFullTerminalText,
                                     modifier = Modifier.imePadding(),
                                 )
                             }
@@ -265,16 +242,6 @@ fun MultiOsintApp(viewModel: MainViewModel) {
                                     historyItems = history,
                                     onDeleteItem = viewModel::deleteHistoryItem,
                                     onClearAll = viewModel::clearHistory,
-                                )
-                            }
-
-                            composable(ROUTE_SETTINGS) {
-                                SettingsScreen(
-                                    settings = settings,
-                                    onSelectDoh = viewModel::setDohProvider,
-                                    onSelectTimeout = viewModel::setTimeoutSeconds,
-                                    onSelectTheme = viewModel::setThemeMode,
-                                    onSelectLanguage = viewModel::setLanguage,
                                 )
                             }
                         }

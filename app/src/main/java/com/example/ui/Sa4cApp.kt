@@ -175,7 +175,10 @@ fun Sa4cApp(
               composable(ROUTE_BLACKHAT) {
                 // Activity scope keeps the scan results when the page is closed and opened again.
                 val owner = LocalContext.current as ComponentActivity
-                MultiOsintApp(viewModel = viewModel<OsintViewModel>(owner))
+                MultiOsintApp(
+                  viewModel = viewModel<OsintViewModel>(owner),
+                  onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) },
+                )
               }
               composable(ROUTE_NMAP) {
                 NmapScreen(onTerminal = { shellVm.runInNewTab(it); navigateToRoute(ROUTE_SHELL) })

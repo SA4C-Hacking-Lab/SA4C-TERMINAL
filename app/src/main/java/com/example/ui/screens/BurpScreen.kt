@@ -81,5 +81,6 @@ fun BurpScreen(vm: ShellViewModel, onOpenDesktop: () -> Unit, onTerminal: (Strin
       t("শুধু নিজের বা লিখিত অনুমতি পাওয়া ওয়েব অ্যাপে ব্যবহার করুন।", "Use only on web apps you own or have written permission to test."),
       color = Color(0xFFFDE047), fontSize = 11.sp,
     )
+    com.example.ui.ToolUninstallControl("Burp Suite", "SA4C_DISTRO=kali sa4c-pkg remove burpsuite", bangla, onTerminal)
   }
 }
