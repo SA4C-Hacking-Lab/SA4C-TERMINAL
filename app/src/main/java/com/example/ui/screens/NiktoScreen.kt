@@ -276,6 +276,6 @@ fun NiktoScreen(onTerminal: (String) -> Unit) {
     }
     TextButton(onClick = { onTerminal("sa4c-tool nikto") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের বা অনুমতি পাওয়া সাইট পরীক্ষা করুন।", "Test only sites you own or may test."), color = Color(0xFF94A3B8), fontSize = 11.sp)
-    com.example.ui.ToolUninstallControl("Nikto", "pkg uninstall -y nikto", bangla, onTerminal)
+    if (nikto.canExecute()) com.example.ui.ToolUninstallControl("Nikto", "pkg uninstall -y nikto", bangla, onTerminal)
   }
 }

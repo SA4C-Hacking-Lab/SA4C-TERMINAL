@@ -170,6 +170,6 @@ fun SqlmapScreen(onTerminal: (String) -> Unit) {
     SqlmapResults(SqlmapJobs.result, SqlmapJobs.output, bangla)
     TextButton(onClick = { onTerminal("sa4c-tool sqlmap") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের বা অনুমতি পাওয়া সাইট পরীক্ষা করুন।", "Test only sites you own or may test."), color = Color(0xFF94A3B8), fontSize = 11.sp)
-    com.example.ui.ToolUninstallControl("Sqlmap", "pkg uninstall -y sqlmap", bangla, onTerminal)
+    if (sqlmap.canExecute()) com.example.ui.ToolUninstallControl("Sqlmap", "pkg uninstall -y sqlmap", bangla, onTerminal)
   }
 }

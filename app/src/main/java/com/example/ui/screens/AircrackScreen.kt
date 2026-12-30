@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.shell.Distro
 import com.example.shell.InstallState
-import com.example.shell.NativeBootstrap
 import com.example.shell.ShellEnv
 import com.example.shell.ShellViewModel
 import com.example.ui.LanguageChips
@@ -43,10 +42,10 @@ import java.io.File
 @Composable
 fun AircrackScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
   val context = LocalContext.current
-  val prefix = remember { NativeBootstrap.prefix(ShellEnv.filesDir(context)) }
-  val kali = remember { File(prefix, "bin/kali") }
+  val kali = remember { com.example.ui.kaliLauncher(context) }
   val installState by vm.installState.collectAsState()
   val kaliReady = Distro.KALI in vm.installedDistros
+  val toolFound = com.example.ui.rememberKaliHas("aircrack-ng", kaliReady)
   var bangla by rememberSaveable { mutableStateOf(true) }
   fun t(bn: String, en: String) = if (bangla) bn else en
 
@@ -152,7 +151,7 @@ fun AircrackScreen(vm: ShellViewModel, onTerminal: (String) -> Unit) {
     AircrackResults(log, aps, crack, bangla) { ap -> bssid = ap.bssid }
     TextButton(onClick = { onTerminal("kali sh -c \"cd /sa4c-home && bash\"") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের Wi-Fi নেটওয়ার্কের ক্যাপচার ফাইল পরীক্ষা করুন।", "Only test capture files from your own Wi-Fi network."), color = Color(0xFFFDE047), fontSize = 11.sp)
-    com.example.ui.ToolUninstallControl("Aircrack-ng", "SA4C_DISTRO=kali sa4c-pkg remove aircrack-ng", bangla, onTerminal)
+    if (toolFound == true) com.example.ui.ToolUninstallControl("Aircrack-ng", "SA4C_DISTRO=kali sa4c-pkg remove aircrack-ng", bangla, onTerminal)
   }
 
   if (showPicker) {

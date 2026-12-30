@@ -172,6 +172,6 @@ fun AmassScreen(onTerminal: (String) -> Unit) {
     AmassResults(bangla) { name -> domain = name; manual = null }
     TextButton(onClick = { onTerminal("sa4c-tool amass") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের বা অনুমতি পাওয়া ডোমেইন স্ক্যান করুন।", "Only scan domains you own or may test."), color = Color(0xFF94A3B8), fontSize = 11.sp)
-    com.example.ui.ToolUninstallControl("Amass", "pkg uninstall -y amass", bangla, onTerminal)
+    if (amass.canExecute()) com.example.ui.ToolUninstallControl("Amass", "pkg uninstall -y amass", bangla, onTerminal)
   }
 }

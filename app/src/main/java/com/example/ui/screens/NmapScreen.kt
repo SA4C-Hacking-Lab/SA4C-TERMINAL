@@ -251,6 +251,6 @@ fun NmapScreen(onTerminal: (String) -> Unit) {
     NmapResults(NmapJobs.result, NmapJobs.output, folder, bangla) { scan, text -> NmapJobs.open(scan, text) }
     TextButton(onClick = { onTerminal("sa4c-tool nmap") }) { Text(t(">_ টার্মিনালে খুলুন", ">_ Open in terminal")) }
     Text(t("শুধু নিজের বা অনুমতি পাওয়া নেটওয়ার্ক স্ক্যান করুন।", "Scan only networks you own or may test."), color = Color(0xFF94A3B8), fontSize = 11.sp)
-    com.example.ui.ToolUninstallControl("Nmap", "pkg uninstall -y nmap", bangla, onTerminal)
+    if (nmap.canExecute()) com.example.ui.ToolUninstallControl("Nmap", "pkg uninstall -y nmap", bangla, onTerminal)
   }
 }

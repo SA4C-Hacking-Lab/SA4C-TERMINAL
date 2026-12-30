@@ -36,6 +36,7 @@ import com.example.ui.LanguageChips
 fun BurpScreen(vm: ShellViewModel, onOpenDesktop: () -> Unit, onTerminal: (String) -> Unit) {
   val installState by vm.installState.collectAsState()
   val kaliReady = Distro.KALI in vm.installedDistros
+  val burpFound = com.example.ui.rememberKaliHas("burpsuite", kaliReady)
   var bangla by rememberSaveable { mutableStateOf(true) }
   fun t(bn: String, en: String) = if (bangla) bn else en
 
@@ -81,6 +82,6 @@ fun BurpScreen(vm: ShellViewModel, onOpenDesktop: () -> Unit, onTerminal: (Strin
       t("শুধু নিজের বা লিখিত অনুমতি পাওয়া ওয়েব অ্যাপে ব্যবহার করুন।", "Use only on web apps you own or have written permission to test."),
       color = Color(0xFFFDE047), fontSize = 11.sp,
     )
-    com.example.ui.ToolUninstallControl("Burp Suite", "SA4C_DISTRO=kali sa4c-pkg remove burpsuite", bangla, onTerminal)
+    if (burpFound == true) com.example.ui.ToolUninstallControl("Burp Suite", "SA4C_DISTRO=kali sa4c-pkg remove burpsuite", bangla, onTerminal)
   }
 }
