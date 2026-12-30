@@ -107,6 +107,8 @@ EXTRA="$EXTRA -b $ROOTFS/tmp/shm:/dev/shm"
 if [ -d "$ROOTFS/etc/dpkg/dpkg.cfg.d" ] && [ -d "$ROOTFS/etc/apt/apt.conf.d" ]; then
   echo force-unsafe-io > "$ROOTFS/etc/dpkg/dpkg.cfg.d/sa4c-speed"
   echo 'Acquire::Languages "none";' > "$ROOTFS/etc/apt/apt.conf.d/99sa4c-speed"
+  # Another tab may be installing or removing: wait for its dpkg lock instead of failing.
+  echo 'DPkg::Lock::Timeout "-1";' > "$ROOTFS/etc/apt/apt.conf.d/99sa4c-lock"
 fi
 # Phone storage (after termux-setup-storage / storage permission).
 if [ -r /storage/emulated/0 ]; then

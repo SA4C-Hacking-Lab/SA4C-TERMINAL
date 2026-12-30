@@ -68,7 +68,7 @@ if [ "$DISTRO" = native ]; then
     list-installed) exec "$NP/bin/apt" list --installed ;;
     info) exec "$NP/bin/apt" show "$@" ;;
     shell) exec "$NP/bin/bash" -l ;;
-    *) exec "$NP/bin/apt" "$cmd" "$@" ;;
+    *) exec "$NP/bin/apt" -o DPkg::Lock::Timeout=-1 "$cmd" "$@" ;;
   esac
 fi
 
@@ -110,9 +110,9 @@ case "$cmd" in install|upgrade|search|info) ensure_index || exit 1 ;; esac
 
 if [ "$DISTRO" = alpine ]; then
   case "$cmd" in
-    upgrade) exec "$D" --root alpine /sbin/apk upgrade ;;
-    install) [ "$#" -gt 0 ] || { echo "sa install: package required" >&2; exit 2; }; exec "$D" --root alpine /sbin/apk add "$@" ;;
-    remove) exec "$D" --root alpine /sbin/apk del "$@" ;;
+    upgrade) exec "$D" --root alpine /sbin/apk --wait 600 upgrade ;;
+    install) [ "$#" -gt 0 ] || { echo "sa install: package required" >&2; exit 2; }; exec "$D" --root alpine /sbin/apk --wait 600 add "$@" ;;
+    remove) exec "$D" --root alpine /sbin/apk --wait 600 del "$@" ;;
     search) exec "$D" --root alpine /sbin/apk search -v "$@" ;;
     list-installed) exec "$D" --root alpine /sbin/apk list -I ;;
     info) exec "$D" --root alpine /sbin/apk info -a "$@" ;;
