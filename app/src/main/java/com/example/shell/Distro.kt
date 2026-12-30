@@ -96,18 +96,18 @@ object RootfsResolver {
 
   /**
    * Arch rootfs tarballs published for Termux's proot-distro (Arch Linux ARM on ARM, Arch on x86_64).
-   * Checksums are pinned from its archlinux plug-in (v4.38.0). `pacman -Syu` brings it up to date.
+   * Checksums are pinned from its archlinux plug-in (v4.30.1). `pacman -Syu` brings it up to date.
    */
   fun arch(debianArch: String): RootfsSource? {
     val (name, sha) =
       when (debianArch) {
-        "arm64" -> "aarch64" to "718151cc4adad701223c689a7e4690cb7710b7b16e9b23617b671856ff04d563"
-        "armhf" -> "arm" to "abc5d7d135db40a9e27a724553101b6ea13341e084cbb8b1d38befd9088f88bc"
-        "amd64" -> "x86_64" to "ebff09d2603f25205f1d8a2bd05b132fde571dd32f2ee58638f3a8dd8735282d"
+        "arm64" -> "aarch64" to "08d74365213e647c558e561b0a2a7afb6fa3dfe345a1994c62ccac5af1a1cdc6"
+        "armhf" -> "arm" to "df17fd1058a103ed64811900498c9432abd303eee3eb27cbacab041a14011fba"
+        "amd64" -> "x86_64" to "8249202836643a4a4f922004c34faa2c3f7d9fec0464ee23b087ad325f1610d9"
         else -> return null
       }
-    val file = "archlinux-$name-pd-v4.37.0.tar.xz"
-    return RootfsSource("https://easycli.sh/proot-distro/$file", file, sha, xz = true, stripComponents = 1)
+    val file = "archlinux-$name-pd-v4.29.0.tar.xz"
+    return RootfsSource("https://github.com/termux/proot-distro/releases/download/v4.29.0/$file", file, sha, xz = true, stripComponents = 1)
   }
 
   /** First 64/128-hex token of a checksum file, or null. */
